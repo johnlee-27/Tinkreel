@@ -1,0 +1,29 @@
+<!DOCTYPE html><meta charset="utf-8"><body style="margin:0;background:transparent"><script src="three.min.js"></script><script>
+const T = THREE, S = 480;
+function env(r) { // a soft room: bright window up and to the left, dark towards the bench, so the metal shows its shape
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 512); g.addColorStop(0, '#dfe9e7'); g.addColorStop(.38, '#93a7a3'); g.addColorStop(.56, '#4a5f5b'); g.addColorStop(1, '#22332f'); x.fillStyle = g; x.fillRect(0, 0, 1024, 512);
+  const d = x.getImageData(0, 0, 1024, 512).data, F = new Float32Array(1024 * 512 * 4), L = [[.36, .17, .085, .1, 9], [.10, .3, .04, .12, 1.8], [.62, .3, .035, .1, 1.2]];
+  for (let j = 0; j < 512; j++) for (let i = 0; i < 1024; i++) { const k = (j * 1024 + i) * 4, q = ((511 - j) * 1024 + i) * 4; let e = 0; for (const [u, v, su, sv, p] of L) { let du = Math.abs(i / 1024 - u); du = Math.min(du, 1 - du); e += p * Math.exp(-Math.pow((du / su) ** 2 + ((j / 512 - v) / sv) ** 2, 1.6)); } for (let n = 0; n < 3; n++) F[q + n] = Math.pow(d[k + n] / 255, 2.2) + e; F[q + 3] = 1; }
+  const t = new T.DataTexture(F, 1024, 512, T.RGBAFormat, T.FloatType); t.mapping = T.EquirectangularReflectionMapping; t.magFilter = t.minFilter = T.LinearFilter; t.needsUpdate = true;
+  return new T.PMREMGenerator(r).fromEquirectangular(t).texture;
+}
+const lin = c => new T.Color(c).convertSRGBToLinear();
+window.shot = kind => {
+  const r = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }); r.setSize(S, S); r.setPixelRatio(2); r.outputEncoding = T.sRGBEncoding; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; r.shadowMap.enabled = true; r.shadowMap.type = T.VSMShadowMap;
+  const W = new T.Scene(), s = new T.Group(); W.add(s); s.rotation.x = -Math.PI / 2; W.environment = env(r); const cam = new T.OrthographicCamera(-1.6, 1.6, 1.6, -1.6, .1, 40); cam.position.set(0, 9, 6.6); cam.up.set(0, 1, 0); cam.lookAt(0, .3, .04);
+  const key = new T.DirectionalLight(0xffffff, 1.1); key.position.set(-3, 4, 9); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 9; Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3 }); key.shadow.bias = -.0008; s.add(key);
+  const floor = new T.Mesh(new T.PlaneGeometry(12, 12), new T.ShadowMaterial({ color: 0x0f3a34, opacity: .2 })); floor.receiveShadow = true; s.add(floor);
+  const metal = (c, o) => new T.MeshPhysicalMaterial({ color: lin(c), metalness: 1, roughness: .2, side: T.DoubleSide, ...o }), add = (g, m) => { const x = new T.Mesh(g, m); x.castShadow = x.receiveShadow = true; s.add(x); return x; };
+  const lathe = (P, m) => { const x = add(new T.LatheGeometry(P.map(p => new T.Vector2(...p)), 96), m); x.rotation.x = Math.PI / 2; return x; };
+  const copper = metal('#8f5a42', { roughness: .4 }), tin = metal('#e9efee', { roughness: .2 }), wire = metal('#e6eae9', { roughness: .24 });
+  // the ring on the board, with its hole
+  lathe([[.42, .0], [.42, .07], [.46, .1], [1.2, .1], [1.25, .06], [1.25, 0]], copper);
+  const hole = new T.Mesh(new T.CircleGeometry(.43, 48), new T.MeshBasicMaterial({ color: 0x0c1f1c })); hole.position.z = .012; if (kind !== 'done') s.add(hole);
+  if (kind === 'done') {
+    // solder climbs the lead: wide and flat at the ring, steep at the top, a little rounded where it ends
+    const P = []; for (let i = 0; i <= 40; i++) { const t = i / 40, rr = 1.1 - .86 * t, z = .1 + .2 * Math.pow(t, .9) + .72 * Math.pow(t, 3.4); P.push([rr, z]); } P.unshift([1.12, .1]); P.push([.24, 1.055], [.19, 1.075], [.1, 1.085], [0, 1.09]); lathe(P, tin);
+    lathe([[.0, 1.6], [.12, 1.6], [.175, 1.55], [.18, 1.0]].reverse(), wire);
+  } else if (kind === 'now') { lathe([[.0, 1.36], [.1, 1.36], [.15, 1.32], [.155, 0]].reverse(), wire); }
+  r.render(W, cam); return r.domElement.toDataURL('image/png');
+};
+</script>
