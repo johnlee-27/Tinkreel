@@ -1,0 +1,207 @@
+Here is the new version. It saves a photo to a memory card when someone walks past, so the laptop is no longer needed.
+
+```
+[[tinkreel:start]]
+[[tinkreel:note]]
+{"name":"Saves a photo when someone moves","changed":["Added a PIR motion sensor, so the board notices people by itself and motionEye is no longer needed","Added a microSD card, because the photos now stay in the camera","Added a 470 uF capacitor and a USB power board. The programmer shield covers every pin, so the finished build can't stay plugged into it"],"check":["The PIR output must be 3.3 V, not 5 V. Measure OUT with a multimeter before you connect it to GPIO13","Some memory cards over 16 GB are not recognised. Test the card with the SD_MMC example first"]}
+[[tinkreel:project]]
+{
+  "title": "ESP32-CAM Motion Camera",
+  "one_line": "Saves a photo to a memory card whenever someone walks past.",
+  "what": "A PIR sensor watches for body heat that moves. When it sees some, the ESP32-CAM takes a photo and saves it as a JPEG on a microSD card. It works without Wi-Fi and without a computer. Take the card out to look at the photos.",
+  "level": 4.5,
+  "level_why": "It joins a sensor, a memory card and the camera in one sketch, and the board has very few free pins.",
+  "hours": 5,
+  "needs": {"bread": 2, "code": 2, "sensors": 2, "power": 1, "vision": 1},
+  "first_steps": [
+    {"title":"Install ESP32 board definitions","tech":"ESP32","do":"Add the Espressif board package URL to Arduino IDE and verify compiling an empty sketch.","hours":1},
+    {"title":"Read a PIR sensor","tech":"PIR sensor","do":"Connect the PIR to an Arduino Uno and print a line each time it sees you move. Turn both of its knobs to see what they do.","hours":1}
+  ],
+  "parts": [
+    {"key":"esp32-cam","name":"ESP32-CAM with OV2640","spec":"AI-Thinker module with OV2640 2MP camera","qty":1,"inr":480,"optional":false,"find":"ESP32-CAM OV2640","ask":"AI-Thinker ESP32-CAM board with camera"},
+    {"key":"esp32-cam-mb","name":"ESP32-CAM-MB Programmer Shield","spec":"CH340 micro-USB baseboard, only for uploading","qty":1,"inr":150,"optional":false,"find":"ESP32 CAM MB","ask":"ESP32-CAM MB USB programmer base shield"},
+    {"key":"usb-cable","name":"Micro USB Cable","spec":"Data-sync capable","qty":1,"inr":60,"optional":false,"find":"micro USB cable","ask":"Micro USB data cable"},
+    {"key":"pir-hc-sr501","name":"PIR Motion Sensor HC-SR501","spec":"5 V supply, 3.3 V output","qty":1,"inr":70,"optional":false,"find":"HC-SR501","ask":"PIR motion sensor module, HC-SR501"},
+    {"key":"microsd-card","name":"microSD Card 16 GB","spec":"FAT32","qty":1,"inr":250,"optional":false,"find":"microSD 16GB","ask":"16 GB microSD card, any brand"},
+    {"key":"micro-usb-breakout","name":"Micro USB Power Board","spec":"5V and GND pins","qty":1,"inr":25,"optional":false,"find":"micro USB breakout","ask":"Micro USB female breakout board with 5V and GND pins"},
+    {"key":"capacitor-470uf","name":"470 uF Capacitor","spec":"16 V electrolytic","qty":1,"inr":5,"optional":false,"find":"470uF 16V","ask":"470 microfarad 16 volt capacitor"},
+    {"key":"jumper-wires","name":"Jumper Wires","spec":"Female to female and male to female","qty":1,"inr":60,"optional":false,"find":"jumper wires","ask":"Jumper wires, mixed set of 40"},
+  ],
+  "risk": {"level":"low","notes":["The board gets warm. Leave ventilation holes in the box.","Unplug the USB cable before you move any wire."]},
+  "learn": ["Using a sensor to start an action","Saving files to a memory card from a microcontroller","Why pins on a small board run out, and how to plan around it"]
+}
+[[tinkreel:wiring]]
+{
+  "board": {"ref":"U1","name":"ESP32-CAM AI-Thinker","type":"esp32"},
+  "wifi": false,
+  "parts": [
+    {"ref":"U2","name":"PIR HC-SR501","value":"3.3 V output","kind":"sensor","pins":["VCC","OUT","GND"]},
+    {"ref":"J1","name":"Micro USB power board","value":"5 V, 1 A or more","kind":"power","pins":["5V","GND"]},
+    {"ref":"C1","name":"Capacitor","value":"470 uF 16 V","kind":"capacitor","pins":["PLUS","MINUS"]}
+  ],
+  "nets": [
+    {"name":"5V","kind":"power","volts":5,"pins":["J1.5V","U1.5V","U2.VCC","C1.PLUS"]},
+    {"name":"GND","kind":"ground","pins":["J1.GND","U1.GND","U2.GND","C1.MINUS"]},
+    {"name":"PIR_OUT","kind":"signal","pins":["U2.OUT","U1.GPIO13"]}
+  ],
+  "boardPins": [{"pin":"GPIO13","use":"digital in"}],
+  "notes": ["Upload the sketch with the board on the programmer shield. Then take it off the shield and wire it as shown.","The memory card slot uses GPIO2, GPIO14 and GPIO15 inside the board, so leave those pins empty.","Put the capacitor close to the 5V pin. Its striped side goes to GND."]
+}
+[[tinkreel:code]]
+/*
+  ESP32-CAM Motion Camera
+
+  Saves a photo to the microSD card whenever the PIR sensor sees someone move.
+
+  Board: "AI Thinker ESP32-CAM" (Tools > Board > esp32 > AI Thinker ESP32-CAM)
+  Libraries: none to install. esp_camera, FS and SD_MMC come with the esp32 board package.
+  Before uploading: format the memory card as FAT32 and put it in the slot.
+*/
+
+#include "esp_camera.h"
+#include "FS.h"
+#include "SD_MMC.h"
+
+const int PIN_PIR = 13;                       // free, because the card runs in 1-bit mode
+const int PIN_FLASH_LED = 4;                  // bright white LED, kept off
+const unsigned long WARM_UP_MS = 30000;       // a PIR gives false alarms while it settles
+const unsigned long GAP_MS = 5000;            // at most one photo every 5 seconds
+
+// AI-Thinker ESP32-CAM camera pins
+const int PIN_PWDN = 32, PIN_RESET = -1, PIN_XCLK = 0, PIN_SIOD = 26, PIN_SIOC = 27;
+const int PIN_Y9 = 35, PIN_Y8 = 34, PIN_Y7 = 39, PIN_Y6 = 36, PIN_Y5 = 21, PIN_Y4 = 19, PIN_Y3 = 18, PIN_Y2 = 5;
+const int PIN_VSYNC = 25, PIN_HREF = 23, PIN_PCLK = 22;
+
+unsigned long lastPhoto = 0;
+int photoNumber = 0;
+
+void stopHere(const char *why) {
+  Serial.println(why);
+  while (true) delay(1000);
+}
+
+bool startCamera() {
+  camera_config_t config = {};
+  config.ledc_channel = LEDC_CHANNEL_0;
+  config.ledc_timer = LEDC_TIMER_0;
+  config.pin_d0 = PIN_Y2;
+  config.pin_d1 = PIN_Y3;
+  config.pin_d2 = PIN_Y4;
+  config.pin_d3 = PIN_Y5;
+  config.pin_d4 = PIN_Y6;
+  config.pin_d5 = PIN_Y7;
+  config.pin_d6 = PIN_Y8;
+  config.pin_d7 = PIN_Y9;
+  config.pin_xclk = PIN_XCLK;
+  config.pin_pclk = PIN_PCLK;
+  config.pin_vsync = PIN_VSYNC;
+  config.pin_href = PIN_HREF;
+  config.pin_sccb_sda = PIN_SIOD;
+  config.pin_sccb_scl = PIN_SIOC;
+  config.pin_pwdn = PIN_PWDN;
+  config.pin_reset = PIN_RESET;
+  config.xclk_freq_hz = 20000000;
+  config.pixel_format = PIXFORMAT_JPEG;
+  config.frame_size = psramFound() ? FRAMESIZE_UXGA : FRAMESIZE_SVGA;
+  config.fb_location = psramFound() ? CAMERA_FB_IN_PSRAM : CAMERA_FB_IN_DRAM;
+  config.jpeg_quality = 12;
+  config.fb_count = 1;
+  return esp_camera_init(&config) == ESP_OK;
+}
+
+// Carry on counting after the photos that are already on the card.
+void findNextNumber() {
+  while (SD_MMC.exists("/photo" + String(photoNumber) + ".jpg")) photoNumber++;
+}
+
+void takePhoto() {
+  camera_fb_t *old = esp_camera_fb_get();     // the first frame can be an old one, so drop it
+  if (old) esp_camera_fb_return(old);
+  camera_fb_t *photo = esp_camera_fb_get();
+  if (!photo) {
+    Serial.println("[ERROR] The camera gave no picture");
+    return;
+  }
+  String path = "/photo" + String(photoNumber) + ".jpg";
+  File file = SD_MMC.open(path, FILE_WRITE);
+  if (file && file.write(photo->buf, photo->len) == photo->len) {
+    Serial.printf("[SAVED] %s, %u bytes\n", path.c_str(), (unsigned)photo->len);
+    photoNumber++;
+  } else {
+    Serial.println("[ERROR] Could not write to the card");
+  }
+  if (file) file.close();
+  esp_camera_fb_return(photo);
+}
+
+void setup() {
+  Serial.begin(115200);
+  delay(500);
+  pinMode(PIN_PIR, INPUT);
+  pinMode(PIN_FLASH_LED, OUTPUT);
+  digitalWrite(PIN_FLASH_LED, LOW);
+
+  if (!startCamera()) stopHere("[ERROR] Camera not found. Check the ribbon cable and the 5 V supply.");
+  if (!SD_MMC.begin("/sdcard", true)) stopHere("[ERROR] No memory card. Format it as FAT32 and push it in fully.");
+  findNextNumber();
+
+  Serial.println("[PIR] Settling for 30 seconds. Keep still.");
+  delay(WARM_UP_MS);
+  Serial.println("[READY] Walk past the camera.");
+}
+
+void loop() {
+  if (digitalRead(PIN_PIR) == HIGH && millis() - lastPhoto > GAP_MS) {
+    lastPhoto = millis();
+    takePhoto();
+  }
+  delay(50);
+}
+[[tinkreel:steps]]
+[
+  {"title":"Inspect Hardware and Seat the Camera Sensor","minutes":10,"do":["Carefully unpack the ESP32-CAM AI-Thinker board and the OV2640 camera sensor.","Lift the small plastic latch on the FPC camera connector on the ESP32-CAM board.","Slide the flat flex cable of the OV2640 sensor into the slot with the gold contacts facing inward toward the board.","Gently press the plastic latch back down until it snaps closed flush across the connector."],"check":"The camera ribbon cable is seated straight and locked securely without pulling loose when lightly touched.","fix":"If the cable slips out easily, flip open the latch completely and ensure the ribbon is inserted all the way before locking.","careful":""},
+  {"title":"Test the PIR on its own","minutes":20,"do":["Connect the PIR to an Arduino Uno: VCC to 5V, GND to GND, OUT to D2.","Upload the Button example and open the Serial Monitor.","Wait 30 seconds, then walk past it.","Measure OUT with a multimeter while it is on."],"check":"The reading changes when you move, and OUT is about 3.3 V.","fix":"Turn both small knobs to the middle if it stays on all the time.","careful":"Don't connect OUT to the ESP32-CAM if you measure more than 3.6 V."},
+  {"title":"Stack ESP32-CAM onto the Programmer Shield","minutes":10,"do":["Verify your USB cable is unplugged before assembling the boards.","Line up the two rows of pins and press the board into the shield."],"check":"Both rows of pins sit flat in the sockets.","fix":"Pull it off gently, straighten any bent pin and try again.","careful":""},
+  {"title":"Install ESP32 Board Support in Arduino IDE","minutes":15,"do":["Open Boards Manager, search for esp32 by Espressif Systems and install it.","Choose AI Thinker ESP32-CAM as the board."],"check":"An empty sketch compiles.","fix":"If the board is not listed, restart the Arduino IDE.","careful":""},
+  {"title":"Test the Memory Card","minutes":15,"do":["Format the card as FAT32 on a computer.","Put it in the slot, with the board unplugged.","Upload the SD_MMC example that comes with the board package."],"check":"The Serial Monitor shows the size of the card.","fix":"Try a card of 16 GB or less.","careful":""},
+  {"title":"Upload the Motion Camera Sketch","minutes":15,"do":["Paste the code and press Verify.","Press Upload, then open the Serial Monitor at 115200."],"check":"It prints the line about settling for 30 seconds.","fix":"If the upload fails, hold the BOOT button on the shield while it connects.","careful":""},
+  {"title":"Move it to the Breadboard","minutes":30,"do":["Unplug the USB cable and take the board off the shield.","Connect 5V and GND from the USB power board.","Add the capacitor across 5V and GND, with the striped side to GND.","Connect the PIR: VCC to 5V, GND to GND, OUT to GPIO13."],"check":"After 30 seconds, walking past it adds a photo to the card.","fix":"If it keeps restarting, use a charger that gives at least 1 A.","careful":"A capacitor connected the wrong way round can burst. Check the stripe twice."},
+  {"title":"Deploy and Mount the Security Camera","minutes":20,"do":["Fit the board, the PIR and the wires in the box.","Make a round hole for the PIR dome under the lens.","Leave ventilation holes at the top and the bottom."],"check":"It still takes photos with the box closed.","fix":"Move the PIR away from the warm board if it triggers by itself.","careful":"The board gets warm. Don't seal the box."}
+]
+[[tinkreel:model]]
+{
+  "about": "A small shelf camera with the lens on top and a round motion sensor below it, on a stand.",
+  "make": "3D print the snap-together camera enclosure and articulating bracket in matte white PLA, or repurpose a small plastic project box by cutting square cutouts for the camera lens and micro-USB port.",
+  "parts": [
+    {"name": "Stand Base", "shape": "cylinder", "size": [24, 4], "pos": [0, 2, 0], "rot": [0, 0, 0], "color": "#2f3542", "print": true, "see_through": false, "explode": [0, -10, 0]},
+    {"name": "Stand Ball Joint", "shape": "sphere", "size": [7], "pos": [0, 10, 0], "rot": [0, 0, 0], "color": "#57606f", "print": true, "see_through": false, "explode": [0, -5, 0]},
+    {"name": "Swivel Stem", "shape": "cylinder", "size": [4.5, 12], "pos": [0, 18, 0], "rot": [0, 0, 0], "color": "#2f3542", "print": true, "see_through": false, "explode": [0, 0, 0]},
+    {"name": "Mounting Bracket Collar", "shape": "box", "size": [18, 8, 12], "pos": [0, 26, 0], "rot": [0, 0, 0], "color": "#f1f2f6", "print": true, "see_through": false, "explode": [0, 0, 0]},
+    {"name": "Enclosure Back Wall", "shape": "box", "size": [38, 52, 2.5], "pos": [0, 56, -11.25], "rot": [0, 0, 0], "color": "#f1f2f6", "print": true, "see_through": false, "explode": [0, 0, -25]},
+    {"name": "Enclosure Floor", "shape": "box", "size": [38, 2.5, 25], "pos": [0, 31.25, 0], "rot": [0, 0, 0], "color": "#f1f2f6", "print": true, "see_through": false, "explode": [0, -15, 0]},
+    {"name": "Enclosure Ceiling", "shape": "box", "size": [38, 2.5, 25], "pos": [0, 80.75, 0], "rot": [0, 0, 0], "color": "#f1f2f6", "print": true, "see_through": false, "explode": [0, 20, 0]},
+    {"name": "Enclosure Left Wall", "shape": "box", "size": [2.5, 47, 25], "pos": [-17.75, 56, 0], "rot": [0, 0, 0], "color": "#f1f2f6", "print": true, "see_through": false, "explode": [-20, 0, 0]},
+    {"name": "Enclosure Right Wall", "shape": "box", "size": [2.5, 47, 25], "pos": [17.75, 56, 0], "rot": [0, 0, 0], "color": "#f1f2f6", "print": true, "see_through": false, "explode": [20, 0, 0]},
+    {"name": "ESP32-CAM PCB", "shape": "box", "size": [27, 40.5, 1.6], "pos": [0, 56, 0], "rot": [0, 0, 0], "color": "#1e3799", "print": false, "see_through": false, "explode": [0, 0, 5]},
+    {"name": "ESP32 Metal Shield", "shape": "box", "size": [16, 18, 2.5], "pos": [0, 48, -1.2], "rot": [0, 0, 0], "color": "#dfe4ea", "print": false, "see_through": false, "explode": [0, 0, 5]},
+    {"name": "MicroSD Card Slot", "shape": "box", "size": [14, 14, 1.8], "pos": [0, 46, 1.5], "rot": [0, 0, 0], "color": "#ced6e0", "print": false, "see_through": false, "explode": [0, 0, 8]},
+    {"name": "OV2640 Sensor Base", "shape": "box", "size": [10, 10, 2], "pos": [0, 66, 1.8], "rot": [0, 0, 0], "color": "#2f3542", "print": false, "see_through": false, "explode": [0, 0, 8]},
+    {"name": "OV2640 Lens Barrel", "shape": "cylinder", "size": [3.5, 4.5], "pos": [0, 66, 5], "rot": [90, 0, 0], "color": "#1e272e", "print": false, "see_through": false, "explode": [0, 0, 12]},
+    {"name": "OV2640 Glass Lens", "shape": "cylinder", "size": [2, 1], "pos": [0, 66, 7.5], "rot": [90, 0, 0], "color": "#2ed573", "print": false, "see_through": false, "explode": [0, 0, 14]},
+    {"name": "Flash LED Component", "shape": "box", "size": [3.5, 3.5, 1.5], "pos": [6.5, 61, 1.5], "rot": [0, 0, 0], "color": "#f1f2f6", "print": false, "see_through": false, "explode": [0, 0, 8]},
+    {"name": "Enclosure Front Faceplate", "shape": "box", "size": [38, 52, 2.5], "pos": [0, 56, 11.25], "rot": [0, 0, 0], "color": "#f1f2f6", "print": true, "see_through": false, "explode": [0, 0, 30]},
+    {"name": "Camera Bezel Accent Ring", "shape": "cylinder", "size": [6.5, 3], "pos": [0, 66, 12.5], "rot": [90, 0, 0], "color": "#ff4757", "print": true, "see_through": false, "explode": [0, 0, 35]},
+    {"name": "Front Tinted Window", "shape": "cylinder", "size": [4, 1.5], "pos": [0, 66, 12.2], "rot": [90, 0, 0], "color": "#2f3542", "print": false, "see_through": true, "explode": [0, 0, 34]},
+    {"name": "Status LED Light Pipe", "shape": "cylinder", "size": [1.2, 3], "pos": [-8, 40, 12], "rot": [90, 0, 0], "color": "#3742fa", "print": false, "see_through": false, "explode": [0, 0, 32]},
+    {"name": "USB Power Cable", "shape": "cylinder", "size": [2, 20], "pos": [0, 10, -5], "rot": [0, 0, 0], "color": "#2f3542", "print": false, "see_through": false, "explode": [0, -20, 0]},
+    {"name": "PIR Sensor Board", "shape": "box", "size": [32, 24, 1.6], "pos": [0, 45, 8], "rot": [0, 0, 0], "color": "#1f6b3a", "explode": [0, -4, 18]},
+    {"name": "PIR Dome", "shape": "sphere", "size": [9.5], "pos": [0, 45, 12.5], "rot": [0, 0, 0], "color": "#f4f7f6", "finish": "matte", "explode": [0, -4, 40]},
+    {"name": "PIR Bezel", "shape": "ring", "size": [10.5, 1.2], "pos": [0, 45, 12.6], "rot": [90, 0, 0], "color": "#ff4757", "finish": "gloss", "explode": [0, -4, 36]},
+    {"name": "USB Power Board", "shape": "box", "size": [15, 14, 1.6], "pos": [0, 38, -7], "rot": [0, 0, 0], "color": "#1e272e", "explode": [0, -14, -14]},
+    {"name": "Capacitor", "shape": "cylinder", "size": [4, 12], "pos": [11, 41, -4], "rot": [0, 0, 0], "color": "#1c2b3a", "finish": "gloss", "explode": [14, -6, -6]}
+  ]
+}
+[[tinkreel:end]]
+```
+
+Two things to test yourself are listed in the note.

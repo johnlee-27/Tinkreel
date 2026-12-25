@@ -1,0 +1,2102 @@
+{
+ "docs": {
+  "ideas/imy1un0slaecfm": {
+   "url": "https://www.instagram.com/reel/DhNe18bNGHw/",
+   "added": 1798134138309,
+   "state": "ready",
+   "status": "idea",
+   "a": {
+    "title": "ESP32 Mini Hovercraft",
+    "one_line": "Smartphone-controlled mini hovercraft using ESP32 Wi-Fi and three coreless DC motors",
+    "area": "Robots",
+    "what": "A central lift fan blows air downward beneath a lightweight foam deck, while a flexible plastic skirt traps air underneath to maintain a high-pressure cushion. Two rear thrust fans provide forward propulsion and differential steering. An ESP32 microcontroller hosts a local Wi-Fi web server, receiving steering inputs from a phone to drive the three motors through MOSFET switches powered by a single 3.7V LiPo cell.",
+    "seen": [
+     {
+      "at": "0:03",
+      "what": "3D render of the palm-sized hovercraft next to a smartphone"
+     },
+     {
+      "at": "0:08",
+      "what": "ESP32-C3 microcontroller module placed onto a dotted perfboard"
+     },
+     {
+      "at": "0:13",
+      "what": "Central vertical lift fan inside a circular duct blowing air down"
+     },
+     {
+      "at": "0:16",
+      "what": "Two rear-facing micro coreless thrust motors mounted on foam pillars"
+     },
+     {
+      "at": "0:19",
+      "what": "Three discrete MOSFETs and a 3.7V 300mAh LiPo battery on the board"
+     },
+     {
+      "at": "0:27",
+      "what": "Hovercraft struggling to lift without a skirt as air escapes sideways"
+     },
+     {
+      "at": "0:32",
+      "what": "Thin plastic skirt attached around the hull rim to trap air pressure"
+     },
+     {
+      "at": "0:36",
+      "what": "Hovercraft floating and gliding smoothly across the workbench"
+     }
+    ],
+    "from_source": [
+     "ESP32-C3 acts as the controller over phone Wi-Fi.",
+     "One central fan blows air down for lift.",
+     "Two fans at the back provide push and differential steering.",
+     "Three MOSFETs drive the motors, powered by a 3.7 V 1S LiPo battery.",
+     "Circuit is soldered on dotted perfboard mounted on a foam body.",
+     "A thin plastic skirt around the edge traps air to build pressure underneath."
+    ],
+    "filled_in": [
+     "Coreless drone motors (8520 or 716 brushed motors) with matching propellers are used for lift and thrust.",
+     "Logic-level N-channel MOSFETs (such as IRLZ44N or SMD equivalents) with flyback diodes switch motor current.",
+     "A cut plastic bottle section or rolled sheet acts as the cylindrical lift duct.",
+     "Depron foam or sunpack board forms the lightweight hull.",
+     "ESP32 serves a simple HTML touch-joystick webpage over an Access Point."
+    ],
+    "source_detail": 65,
+    "level": 5,
+    "level_why": "Balancing hull weight, trimming skirt airflow, and soldering high-current MOSFET motor circuits requires patience and iteration.",
+    "first_steps": [
+     {
+      "title": "ESP32 Web Server Control",
+      "tech": "Wi-Fi",
+      "do": "Configure the ESP32 as a Wi-Fi Access Point that serves a web page with slider controls to change output pin PWM duty cycles.",
+      "hours": 2
+     },
+     {
+      "title": "MOSFET Motor Switching",
+      "tech": "motor driver",
+      "do": "Wire a brushed coreless motor to a 3.7V source through an N-channel logic-level MOSFET with a 1N4148 flyback diode, testing speed control via PWM.",
+      "hours": 2
+     },
+     {
+      "title": "Safe LiPo Charging",
+      "tech": "LiPo battery",
+      "do": "Connect a 1S LiPo battery to a TP4056 charging board and measure voltage cutoffs with a multimeter under no-load and motor load conditions.",
+      "hours": 1
+     }
+    ],
+    "board": {
+     "pick": "ESP32 DevKit V1",
+     "why": "It is widely available locally, runs a Wi-Fi web server effortlessly, and provides three independent PWM channels for motor control."
+    },
+    "needs": {
+     "bread": 2,
+     "analog": 2,
+     "code": 2,
+     "power": 3,
+     "motors": 3,
+     "wireless": 3,
+     "solder": 3,
+     "mech": 3,
+     "control": 2
+    },
+    "hours": 8,
+    "parts": [
+     {
+      "key": "esp32-devkit",
+      "name": "ESP32 DevKit V1",
+      "spec": "30-pin Dual Core Wi-Fi + BLE module",
+      "qty": 1,
+      "inr": 495,
+      "optional": false,
+      "find": "esp32 devkit v1",
+      "ask": "ESP32 30-pin development board"
+     },
+     {
+      "key": "coreless-motors-props",
+      "name": "8520 Coreless DC Motors with Propellers",
+      "spec": "3.7V brushed micro drone motors with 55mm props",
+      "qty": 3,
+      "inr": 240,
+      "optional": false,
+      "find": "8520 coreless motor propeller",
+      "ask": "Three 8520 coreless motors with matching mini propellers"
+     },
+     {
+      "key": "n-channel-mosfet",
+      "name": "Logic-Level N-Channel MOSFET",
+      "spec": "IRLZ44N or AO3400 logic-level FET",
+      "qty": 3,
+      "inr": 75,
+      "optional": false,
+      "find": "IRLZ44N MOSFET",
+      "ask": "Three IRLZ44N logic-level N-channel MOSFETs"
+     },
+     {
+      "key": "diode-pack",
+      "name": "1N4007 / 1N4148 Diodes",
+      "spec": "Flyback protection diodes",
+      "qty": 3,
+      "inr": 15,
+      "optional": false,
+      "find": "1N4007 diode",
+      "ask": "Three 1N4007 rectifier diodes"
+     },
+     {
+      "key": "resistor-kit",
+      "name": "Resistors Pack",
+      "spec": "100 ohm gate resistors and 10k pull-downs",
+      "qty": 6,
+      "inr": 15,
+      "optional": false,
+      "find": "resistor 100 ohm 10k",
+      "ask": "Three 100 ohm and three 10k ohm quarter-watt resistors"
+     },
+     {
+      "key": "lipo-1s-battery",
+      "name": "1S 3.7V LiPo Battery",
+      "spec": "300mAh to 500mAh 25C rechargeable LiPo",
+      "qty": 1,
+      "inr": 220,
+      "optional": false,
+      "find": "3.7v lipo 300mah",
+      "ask": "3.7 volt 1S 300mAh or 400mAh LiPo battery"
+     },
+     {
+      "key": "tp4056-module",
+      "name": "TP4056 LiPo Charger Module",
+      "spec": "5V 1A Type-C with battery protection",
+      "qty": 1,
+      "inr": 35,
+      "optional": false,
+      "find": "tp4056 type c",
+      "ask": "TP4056 1S LiPo charging module with protection"
+     },
+     {
+      "key": "zero-pcb",
+      "name": "Dotted Zero PCB",
+      "spec": "5x7 cm single-sided perfboard",
+      "qty": 1,
+      "inr": 30,
+      "optional": false,
+      "find": "zero pcb 5x7",
+      "ask": "One small dotted zero PCB"
+     },
+     {
+      "key": "foam-sheet",
+      "name": "Depron / Foam Board Sheet",
+      "spec": "3mm to 5mm lightweight craft foam",
+      "qty": 1,
+      "inr": 50,
+      "optional": false,
+      "find": "foam board depron 5mm",
+      "ask": "One sheet of 5mm foam board or sunpack"
+     }
+    ],
+    "swaps": [
+     {
+      "from": "ESP32-C3 SuperMini",
+      "to": "ESP32 DevKit V1",
+      "why": "Standard ESP32 boards are available at every local counter; remove excess header pins to keep the vehicle lightweight."
+     },
+     {
+      "from": "3D-printed fan duct",
+      "to": "Cut plastic bottle section",
+      "why": "A section cut from a small plastic bottle or PVC coupler provides an exact, rigid cylindrical duct without needing a 3D printer."
+     }
+    ],
+    "tools": [
+     "Soldering iron",
+     "Wire stripper",
+     "Hot glue gun",
+     "Multimeter"
+    ],
+    "risk": {
+     "level": "medium",
+     "notes": [
+      "Lithium polymer batteries can catch fire or swell if shorted or over-discharged; charge only with a TP4056 board.",
+      "High-speed micro drone propellers can cause minor skin cuts if handled during spin-up."
+     ]
+    },
+    "subjects": [
+     "Power Electronics",
+     "Microcontrollers and Embedded Systems",
+     "Applied Fluid Mechanics",
+     "Wireless Communication"
+    ],
+    "learn": [
+     "Driving DC inductive loads with PWM-switched logic MOSFETs and flyback diodes",
+     "Building captive Wi-Fi AP web servers on ESP microcontrollers",
+     "Hovercraft dynamics: ground effect pressure seals versus air leakage",
+     "Managing weight and power-to-thrust ratios in lightweight RC vehicles"
+    ],
+    "team": 1,
+    "simpler": {
+     "title": "Tethered DC Mini Hovercraft",
+     "how": "Remove the ESP32 and LiPo. Power the three motors directly over lightweight wires from a 5V bench supply with simple pushbuttons and potentiometers for manual control."
+    },
+    "steps_up": [
+     {
+      "title": "MOSFET Fan Speed Controller",
+      "trains": [
+       "motors",
+       "analog"
+      ],
+      "why": "Teaches PWM switching of an inductive motor load with an N-channel MOSFET and protection diode."
+     },
+     {
+      "title": "ESP32 Wi-Fi Differential RC Car",
+      "trains": [
+       "wireless",
+       "code"
+      ],
+      "why": "Builds confidence in hosting a smartphone-friendly touch control interface over Wi-Fi for two-motor steering."
+     },
+     {
+      "title": "Auto-Heading Hovercraft with IMU",
+      "trains": [
+       "sensors",
+       "control"
+      ],
+      "why": "Adds an MPU6050 gyroscope to implement closed-loop yaw stabilization, counteracting drift across slick floors."
+     }
+    ]
+   },
+   "shop": {
+    "at": "2026-12-25",
+    "items": {
+     "n-channel-mosfet": {
+      "none": true
+     },
+     "diode-pack": {
+      "title": "1N4007 Diode Hornby",
+      "price": 30,
+      "ok": true,
+      "url": "https://vishaworld.com/products/1n4007-diode-hornby"
+     },
+     "coreless-motors-props": {
+      "none": true
+     },
+     "resistor-kit": {
+      "title": "10K Ohm 1/4W Carbon Film Resistor ",
+      "price": 40,
+      "ok": true,
+      "url": "https://vishaworld.com/products/10k-ohm-1-4w-carbon-film-resistor"
+     },
+     "esp32-devkit": {
+      "title": "ESP32-DevKitC Core Board ESP32 Development Board ESP32-32U-38 PIN for Compatible with Arduino UNO",
+      "price": 600,
+      "ok": true,
+      "url": "https://vishaworld.com/products/esp32-devkitc-core-board-esp32-development-board-esp32-wroom-32d-esp32-wroom-32u-38-pin-for-compatible-with-arduino-uno"
+     },
+     "lipo-1s-battery": {
+      "none": true
+     },
+     "zero-pcb": {
+      "none": true
+     },
+     "tp4056-module": {
+      "title": "TP4056 1A Li-Ion Battery Charging Board Type C USB with Current Protection",
+      "price": 25,
+      "ok": true,
+      "url": "https://vishaworld.com/products/tp4056-1a-li-ion-lithium-battery-charging-module-with-current-protection-d-type-c"
+     },
+     "foam-sheet": {
+      "none": true
+     }
+    }
+   },
+   "how": "video",
+   "up": 0,
+   "secs": 40,
+   "cover": 1798138394168,
+   "fresh": 1798138394168
+  },
+  "ideas/imy1urlnxr35mi": {
+   "url": "https://www.instagram.com/reel/DhOgYbxu4FX/",
+   "added": 1798134351981,
+   "state": "ready",
+   "status": "idea",
+   "a": {
+    "title": "ESP32-CAM Security Camera",
+    "one_line": "Streams video over Wi-Fi to motionEye for automated motion-triggered recording.",
+    "area": "Vision",
+    "what": "An ESP32-CAM module connects to local Wi-Fi and streams live MJPEG video from an OV2640 sensor. The board runs the standard ESP32 CameraWebServer firmware configured for the AI-Thinker pinout. A computer running motionEye software reads the camera stream and records video clips whenever frame differences indicate motion.",
+    "seen": [
+     {
+      "at": "0:03",
+      "what": "ESP32-CAM AI-Thinker board with OV2640 camera module"
+     },
+     {
+      "at": "0:07",
+      "what": "Board plugging into an ESP32-CAM-MB micro-USB daughterboard"
+     },
+     {
+      "at": "0:12",
+      "what": "Arduino IDE Boards Manager installing the esp32 board package"
+     },
+     {
+      "at": "0:14",
+      "what": "Opening CameraWebServer example sketch"
+     },
+     {
+      "at": "0:16",
+      "what": "Configuring CAMERA_MODEL_AI_THINKER and typing Wi-Fi credentials"
+     },
+     {
+      "at": "0:19",
+      "what": "Uploading sketch to the board"
+     },
+     {
+      "at": "0:21",
+      "what": "Serial monitor printing local IP address after Wi-Fi connection"
+     },
+     {
+      "at": "0:25",
+      "what": "Adding camera IP stream into motionEye and enabling motion detection"
+     }
+    ],
+    "from_source": [
+     "Uses AI-Thinker ESP32-CAM module with OV2640 camera",
+     "Snaps into a USB programmer daughterboard for flashing",
+     "Uses Arduino IDE with ESP32 board package and CameraWebServer example",
+     "Streams to a local browser URL",
+     "Uses motionEye on a local computer to trigger motion clips"
+    ],
+    "filled_in": [
+     "Assumed the USB programmer is an ESP32-CAM-MB CH340 shield",
+     "Assumed motionEye runs on the user's laptop or desktop computer over the same local network",
+     "Assumed power is supplied through standard micro USB from a PC or 5V phone charger"
+    ],
+    "source_detail": 85,
+    "level": 4,
+    "level_why": "Uses a stock example sketch with board selection and Wi-Fi credentials, requiring network setup and third-party software configuration.",
+    "first_steps": [
+     {
+      "title": "Install ESP32 board definitions",
+      "tech": "ESP32",
+      "do": "Add the Espressif board package URL to Arduino IDE and verify compiling an empty sketch.",
+      "hours": 1
+     },
+     {
+      "title": "ESP32 Wi-Fi scan",
+      "tech": "Wi-Fi",
+      "do": "Flash the WiFiScan example to verify board communication and serial monitor settings.",
+      "hours": 1
+     }
+    ],
+    "board": {
+     "pick": "ESP32-CAM",
+     "why": "It has an integrated camera interface, PSRAM, and Wi-Fi needed to stream video at low cost."
+    },
+    "needs": {
+     "code": 2,
+     "sensors": 1,
+     "power": 1,
+     "wireless": 2,
+     "display": 1,
+     "control": 1,
+     "vision": 2
+    },
+    "hours": 3,
+    "parts": [
+     {
+      "key": "esp32-cam",
+      "name": "ESP32-CAM with OV2640",
+      "spec": "AI-Thinker module with OV2640 2MP camera",
+      "qty": 1,
+      "inr": 480,
+      "optional": false,
+      "find": "ESP32-CAM OV2640",
+      "ask": "AI-Thinker ESP32-CAM board with camera"
+     },
+     {
+      "key": "esp32-cam-mb",
+      "name": "ESP32-CAM-MB Programmer Shield",
+      "spec": "CH340 micro-USB baseboard",
+      "qty": 1,
+      "inr": 150,
+      "optional": false,
+      "find": "ESP32 CAM MB",
+      "ask": "ESP32-CAM MB USB programmer base shield"
+     },
+     {
+      "key": "usb-cable",
+      "name": "Micro USB Cable",
+      "spec": "Data-sync capable",
+      "qty": 1,
+      "inr": 60,
+      "optional": false,
+      "find": "micro USB cable",
+      "ask": "Micro USB data cable"
+     }
+    ],
+    "swaps": [],
+    "tools": [],
+    "risk": {
+     "level": "low",
+     "notes": [
+      "Board can get quite warm during continuous video streaming; ensure adequate air ventilation"
+     ]
+    },
+    "subjects": [
+     "Computer Communication Networks",
+     "Embedded Systems",
+     "Image and Video Processing"
+    ],
+    "learn": [
+     "Flashing code to an ESP32-CAM using a dedicated MB programmer shield",
+     "Configuring the ESP32 CameraWebServer driver for AI-Thinker pinout",
+     "Handling HTTP and RTSP/MJPEG video streams over local Wi-Fi",
+     "Setting up motion detection software like motionEye on a local network"
+    ],
+    "team": 1,
+    "simpler": {
+     "title": "Local Browser Streamer",
+     "how": "Omit motionEye entirely and just view the live camera stream directly in your mobile or desktop browser using the local IP."
+    },
+    "steps_up": [
+     {
+      "title": "ESP32 Wi-Fi Web Server",
+      "trains": [
+       "code",
+       "wireless"
+      ],
+      "why": "Teaches serving basic HTTP web pages and handling client requests over local Wi-Fi."
+     },
+     {
+      "title": "ESP32-CAM Time-Lapse to SD Card",
+      "trains": [
+       "code",
+       "sensors"
+      ],
+      "why": "Teaches saving captured camera frames onto an on-board micro-SD card without network streaming."
+     }
+    ]
+   },
+   "shop": {
+    "at": "2026-12-25",
+    "items": {
+     "esp32-cam": {
+      "none": true
+     },
+     "esp32-cam-mb": {
+      "title": "ESP32-CAM-MB Micro USB Module",
+      "price": 130,
+      "ok": true,
+      "url": "https://vishaworld.com/products/esp32-cam-mb-micro-usb-module"
+     },
+     "usb-cable": {
+      "none": true
+     }
+    }
+   },
+   "how": "video",
+   "up": 0,
+   "secs": 32,
+   "cover": 1798138429209,
+   "fresh": 1798138429209,
+   "packed": 1798138674208
+  },
+  "ideas/imy1uumkgeu0et": {
+   "url": "https://www.instagram.com/reel/Dd6cl2bEa7w/",
+   "added": 1798134493120,
+   "state": "ready",
+   "status": "idea",
+   "a": {
+    "title": "Flying and Driving Hybrid Drone",
+    "one_line": "Quadcopter with tiltable ducted fan arms that double as rolling wheels.",
+    "area": "Drones and RC",
+    "what": "A hybrid drone uses four ducted brushless motor assemblies connected to servo linkages. In drive mode, the ducts tilt vertically to function as wheels driven over the ground. In flight mode, servos rotate the ducts ninety degrees horizontal so the propellers provide vertical thrust for quadcopter takeoff and hovering.",
+    "seen": [
+     {
+      "at": "0:02",
+      "what": "CAD simulation showing the servo linkage rotating the wheel ducts between vertical and horizontal"
+     },
+     {
+      "at": "0:05",
+      "what": "SolidWorks 3D model of the full mechanical assembly"
+     },
+     {
+      "at": "0:07",
+      "what": "Physical prototype driving across a wooden floor on its vertical ducted wheel assemblies"
+     },
+     {
+      "at": "0:09",
+      "what": "Vehicle stops and servos tilt all four ducts flat into quadcopter orientation"
+     },
+     {
+      "at": "0:12",
+      "what": "Vehicle takes off vertically and hovers in mid-air inside the room"
+     },
+     {
+      "at": "0:21",
+      "what": "Drone touches down safely on the floor"
+     },
+     {
+      "at": "0:23",
+      "what": "Ducts tilt back up to vertical wheels and the vehicle drives away"
+     }
+    ],
+    "from_source": [
+     "Four ducted fan motors act as both propulsion for flight and wheels for rolling",
+     "Servo tilt mechanism transitions the unit between ground driving mode and air flight mode",
+     "SolidWorks CAD software used for mechanical design and clearance simulation"
+    ],
+    "filled_in": [
+     "ESP32 microcontroller paired with an MPU6050 IMU to manage flight stabilization and mode switching",
+     "Four micro brushless drone motors with individual ESCs to drive propellers",
+     "MG90S metal-gear servos to handle the high torque of tilting motor pods",
+     "3S LiPo battery with high discharge rating to handle quadcopter flight current",
+     "Standard 6-channel RC transmitter and receiver for remote piloting"
+    ],
+    "source_detail": 45,
+    "level": 9,
+    "level_why": "It combines closed-loop quadcopter flight stabilization with custom mechanical tilting linkages that must withstand heavy landing shocks and driving vibrations without breaking.",
+    "first_steps": [
+     {
+      "title": "Read MPU6050 angles on ESP32",
+      "tech": "IMU",
+      "do": "Connect an MPU6050 to the ESP32 over I2C and print pitch and roll angles to the serial monitor at 100 Hz.",
+      "hours": 3
+     },
+     {
+      "title": "Control brushless motor via ESC",
+      "tech": "brushless motors",
+      "do": "Generate standard 1 ms to 2 ms servo pulses from an ESP32 to arm and throttle a brushless motor safely with no propeller attached.",
+      "hours": 2
+     },
+     {
+      "title": "Synchronize dual tilt servos",
+      "tech": "servo",
+      "do": "Wire two MG90S servos to an ESP32 and command smooth 90-degree arm transitions using ramped PWM signals.",
+      "hours": 2
+     }
+    ],
+    "board": {
+     "pick": "ESP32 DevKit V1",
+     "why": "It has dual-core 240 MHz processing, plenty of hardware PWM channels for 4 ESCs and 4 servos, and fast I2C for the MPU6050 IMU."
+    },
+    "needs": {
+     "bread": 2,
+     "analog": 1,
+     "code": 4,
+     "sensors": 4,
+     "power": 4,
+     "motors": 4,
+     "wireless": 3,
+     "solder": 3,
+     "mech": 4,
+     "control": 4
+    },
+    "hours": 45,
+    "parts": [
+     {
+      "key": "esp32-devkit",
+      "name": "ESP32 30-pin Dev Board",
+      "spec": "NodeMCU-32S pinout, Dual Core",
+      "qty": 1,
+      "inr": 495,
+      "optional": false,
+      "find": "ESP32 30 pin",
+      "ask": "ESP32 30-pin dual-core development board"
+     },
+     {
+      "key": "mpu6050-module",
+      "name": "MPU6050 6-Axis IMU Module",
+      "spec": "I2C 3-axis gyro and accelerometer",
+      "qty": 1,
+      "inr": 180,
+      "optional": false,
+      "find": "MPU6050 module",
+      "ask": "GY-521 MPU6050 accelerometer gyro module"
+     },
+     {
+      "key": "brushless-motor",
+      "name": "A2212 1400KV Brushless Motor",
+      "spec": "1400KV with prop adapter",
+      "qty": 4,
+      "inr": 380,
+      "optional": false,
+      "find": "A2212 1400KV motor",
+      "ask": "Four A2212 1400KV brushless motors"
+     },
+     {
+      "key": "esc-30a",
+      "name": "30A Electronic Speed Controller",
+      "spec": "BLHeli or SimonK 2-3S ESC with 5V BEC",
+      "qty": 4,
+      "inr": 320,
+      "optional": false,
+      "find": "30A ESC brushless",
+      "ask": "Four 30A ESCs with 5V BEC"
+     },
+     {
+      "key": "servo-mg90s",
+      "name": "MG90S Metal Gear Micro Servo",
+      "spec": "Metal gears, 1.8 kg-cm torque",
+      "qty": 4,
+      "inr": 195,
+      "optional": false,
+      "find": "MG90S metal servo",
+      "ask": "Four MG90S metal gear micro servos"
+     },
+     {
+      "key": "lipo-battery",
+      "name": "11.1V 2200mAh 25C LiPo Battery",
+      "spec": "3S 11.1V pack with XT60 connector",
+      "qty": 1,
+      "inr": 1450,
+      "optional": false,
+      "find": "3S LiPo 2200mAh",
+      "ask": "11.1V 3S 2200mAh 25C LiPo battery with XT60"
+     },
+     {
+      "key": "rc-tx-rx",
+      "name": "FlySky FS-i6 6CH Transmitter with Receiver",
+      "spec": "2.4GHz 6-channel AFHDS 2A with FS-iA6B",
+      "qty": 1,
+      "inr": 3950,
+      "optional": false,
+      "find": "FlySky FS-i6 receiver",
+      "ask": "FlySky FS-i6 6-channel remote controller with receiver"
+     },
+     {
+      "key": "props-set",
+      "name": "7042 3-Blade Drone Propellers (CW and CCW pair)",
+      "spec": "7042 bullnose or ducted profile",
+      "qty": 2,
+      "inr": 120,
+      "optional": false,
+      "find": "7042 drone propeller",
+      "ask": "Two pairs of 7042 3-blade drone propellers, CW and CCW"
+     },
+     {
+      "key": "power-dist-board",
+      "name": "XT60 Power Distribution Board",
+      "spec": "Standard ESC breakout board with XT60 male lead",
+      "qty": 1,
+      "inr": 120,
+      "optional": false,
+      "find": "drone power distribution board",
+      "ask": "PDB power distribution board for quadcopter"
+     }
+    ],
+    "swaps": [
+     {
+      "from": "Custom injection-molded ducted rotor wheels",
+      "to": "3D printed PETG ducted motor cages with outer rubber O-ring tires",
+      "why": "Custom industrial moldings are impossible to source locally; PETG provides required impact resistance on landing."
+     },
+     {
+      "from": "Commercial integrated hybrid flight controller board",
+      "to": "ESP32 DevKit running FreeRTOS with MPU6050",
+      "why": "Stock commercial flight controllers do not easily support dynamic switching between ground differential drive and quadcopter flight PID loops."
+     }
+    ],
+    "tools": [
+     "3D printer access",
+     "Soldering iron",
+     "Wire stripper",
+     "Multimeter"
+    ],
+    "risk": {
+     "level": "high",
+     "notes": [
+      "Spinning drone propellers can cause severe lacerations; calibrate ESCs and bench test without propellers mounted.",
+      "High-discharge 3S LiPo batteries pose fire hazards if shorted, overdischarged, or punctured during crash landings.",
+      "Operating outdoor quadcopters in India requires compliance with DGCA drone regulations regarding weight and airspace."
+     ]
+    },
+    "subjects": [
+     "Control Systems",
+     "Microcontrollers and Embedded Systems",
+     "Signals and Systems",
+     "Power Electronics"
+    ],
+    "learn": [
+     "PID tuning for multirotor flight stability",
+     "Mechanical linkage design and torque calculation for tilt-rotor mechanisms",
+     "Handling high-current battery power distribution",
+     "Real-time sensor fusion with accelerometer and gyroscope data"
+    ],
+    "team": 2,
+    "simpler": {
+     "title": "Bluetooth Tilt-Wheel Ground Rover",
+     "how": "Drop the quadcopter flight hardware and high-voltage brushless motors; use four standard DC gear motors inside tilt brackets controlled by ESP32 over Bluetooth to master the transformable wheel mechanism first."
+    },
+    "steps_up": [
+     {
+      "title": "Dual-motor RC ground rover",
+      "trains": [
+       "motors",
+       "wireless"
+      ],
+      "why": "Teaches remote-controlled vehicle steering, ESC/motor driving, and transmitter channel decoding."
+     },
+     {
+      "title": "Self-balancing two-wheel robot",
+      "trains": [
+       "sensors",
+       "control"
+      ],
+      "why": "Teaches MPU6050 sensor reading and fast closed-loop PID control loops required for stable flight."
+     },
+     {
+      "title": "Basic standard quadcopter build",
+      "trains": [
+       "power",
+       "brushless motors",
+       "control"
+      ],
+      "why": "Teaches safe multirotor assembly, ESC calibration, and propeller thrust balancing before introducing moving tilt arms."
+     }
+    ]
+   },
+   "shop": {
+    "at": "2026-12-25",
+    "items": {
+     "servo-mg90s": {
+      "title": "MG90S Metal Gear 180 degrees Micro Servo Motor",
+      "price": 250,
+      "ok": true,
+      "url": "https://vishaworld.com/products/mg90s-metal-gear-180-degrees-micro-servo-motor"
+     },
+     "mpu6050-module": {
+      "title": "MPU-6050 3-Axis Accelerometer and Gyro Sensor",
+      "price": 195,
+      "ok": true,
+      "url": "https://vishaworld.com/products/mpu-6050-3-axis-accelerometer-and-gyroscope-sensor"
+     },
+     "esp32-devkit": {
+      "title": "ESP32 Development Board with Wifi and Bluetooth",
+      "price": 500,
+      "ok": true,
+      "url": "https://vishaworld.com/products/esp32-development-board-with-wifi-and-bluetooth"
+     },
+     "brushless-motor": {
+      "none": true
+     },
+     "esc-30a": {
+      "none": true
+     },
+     "lipo-battery": {
+      "none": true
+     },
+     "props-set": {
+      "none": true
+     },
+     "rc-tx-rx": {
+      "none": true
+     },
+     "power-dist-board": {
+      "none": true
+     }
+    }
+   },
+   "how": "video",
+   "up": 0,
+   "secs": 26,
+   "cover": 1798138433756,
+   "fresh": 1798138433757
+  },
+  "ideas/imy1vbrya7hadc": {
+   "added": 1798135293250,
+   "state": "ready",
+   "status": "idea",
+   "a": {
+    "board": {
+     "pick": "ESP32 DevKit",
+     "why": "It has enough speed and Wi-Fi/Bluetooth for remote steering of the floating boat."
+    },
+    "filled_in": [
+     "Arduino Nano or ESP32 as the controller, since the board is not clearly identified",
+     "Two BO or DC motors with 3D-printed or toy propellers as thrusters",
+     "HC-SR04 replaced by a waterproof-style ultrasonic or IR range sensor at the hull",
+     "L298N or L293D motor driver",
+     "Two 18650 cells with TP4056 charging",
+     "Simple proportional distance-hold control",
+     "Plastic airtight food container as the hull, sealed with silicone"
+    ],
+    "from_source": [
+     "Animated frames show a clear sealed box with orange latching clips and a gasket around the lid.",
+     "Yellow propellers sit on motor shafts, and the caption mentions swimming sideways.",
+     "Captions mention adjusting, then maintaining something. A red beam points down from the hull, which looks like a range or depth sensor.",
+     "A green circuit board with a small controller and a purple battery or connector sits inside the box.",
+     "Another frame shows a cylindrical blue-and-white part, maybe a pump, a fan or a camera barrel.",
+     "A final frame shows the box at the pool edge with a pair of contacts, probably for charging or connecting."
+    ],
+    "hours": 18,
+    "learn": [
+     "Waterproofing electronics",
+     "Driving DC motors with an H-bridge",
+     "Using ultrasonic distance for feedback control",
+     "Battery power and charging design",
+     "Remote control over ESP32 Wi-Fi or Bluetooth"
+    ],
+    "needs": {
+     "bread": 2,
+     "code": 2,
+     "control": 2,
+     "mech": 3,
+     "motors": 2,
+     "power": 2,
+     "sensors": 2,
+     "solder": 2,
+     "wireless": 2
+    },
+    "one_line": "A waterproof box with thrusters that swims along a pool and holds its position.",
+    "parts": [
+     {
+      "ask": "ESP32 DevKit V1 30-pin with a USB cable",
+      "find": "ESP32 board",
+      "inr": 495,
+      "key": "esp32-devkit",
+      "name": "ESP32 DevKit board",
+      "optional": false,
+      "qty": 1,
+      "spec": "30-pin"
+     },
+     {
+      "ask": "L298N dual motor driver module",
+      "find": "L298N driver",
+      "inr": 150,
+      "key": "l298n",
+      "name": "L298N motor driver",
+      "optional": false,
+      "qty": 1,
+      "spec": "dual H-bridge"
+     },
+     {
+      "ask": "BO motor straight, 3-6V, 100 rpm",
+      "find": "BO motor",
+      "inr": 70,
+      "key": "dc-gear-motor",
+      "name": "DC gear motor",
+      "optional": false,
+      "qty": 2,
+      "spec": "3-6V, with shaft"
+     },
+     {
+      "ask": "Plastic fan blade or propeller for a 3mm BO motor shaft",
+      "find": "BO motor propeller",
+      "inr": 40,
+      "key": "propeller",
+      "name": "Small propeller or boat prop",
+      "optional": false,
+      "qty": 2,
+      "spec": "fits 3mm shaft"
+     },
+     {
+      "ask": "HC-SR04 ultrasonic module",
+      "find": "HC-SR04",
+      "inr": 90,
+      "key": "hc-sr04",
+      "name": "HC-SR04 ultrasonic sensor",
+      "optional": false,
+      "qty": 1,
+      "spec": "5V"
+     },
+     {
+      "ask": "18650 cells, branded if available",
+      "find": "18650 cell",
+      "inr": 150,
+      "key": "18650-cell",
+      "name": "18650 Li-ion cell",
+      "optional": false,
+      "qty": 2,
+      "spec": "3.7V"
+     },
+     {
+      "ask": "2-cell 18650 holder with wires",
+      "find": "18650 holder",
+      "inr": 40,
+      "key": "18650-holder",
+      "name": "2-cell 18650 holder",
+      "optional": false,
+      "qty": 1,
+      "spec": "series"
+     },
+     {
+      "ask": "TP4056 with battery protection, USB-C or micro USB",
+      "find": "TP4056 module",
+      "inr": 40,
+      "key": "tp4056",
+      "name": "TP4056 charger module",
+      "optional": false,
+      "qty": 1,
+      "spec": "with protection"
+     },
+     {
+      "ask": "LM2596 buck converter, set to 5V",
+      "find": "LM2596 module",
+      "inr": 80,
+      "key": "lm2596",
+      "name": "LM2596 buck module",
+      "optional": false,
+      "qty": 1,
+      "spec": "adjustable"
+     },
+     {
+      "ask": "Small slide switch",
+      "find": "slide switch",
+      "inr": 10,
+      "key": "switch",
+      "name": "Slide switch",
+      "optional": false,
+      "qty": 1,
+      "spec": "SPDT"
+     },
+     {
+      "ask": "Transparent box with silicone gasket and clip lid",
+      "find": "airtight box",
+      "inr": 150,
+      "key": "box",
+      "name": "Airtight plastic box",
+      "optional": false,
+      "qty": 1,
+      "spec": "gasket lid with clips"
+     },
+     {
+      "ask": "Clear silicone tube for sealing wire holes",
+      "find": "silicone sealant",
+      "inr": 90,
+      "key": "silicone",
+      "name": "Silicone sealant",
+      "optional": false,
+      "qty": 1,
+      "spec": "waterproof"
+     },
+     {
+      "ask": "400-point breadboard for testing",
+      "find": "breadboard",
+      "inr": 60,
+      "key": "breadboard",
+      "name": "Breadboard 400 point",
+      "optional": true,
+      "qty": 1,
+      "spec": ""
+     },
+     {
+      "ask": "Male-to-female and male-to-male set",
+      "find": "jumper wires",
+      "inr": 60,
+      "key": "jumper-wires",
+      "name": "Jumper wires",
+      "optional": false,
+      "qty": 1,
+      "spec": "40 pcs"
+     },
+     {
+      "ask": "5x7 cm general purpose PCB",
+      "find": "zero PCB",
+      "inr": 30,
+      "key": "zero-pcb",
+      "name": "Zero PCB",
+      "optional": true,
+      "qty": 1,
+      "spec": "5x7 cm"
+     }
+    ],
+    "readable": true,
+    "risk": {
+     "level": "medium",
+     "notes": [
+      "Water and electronics: seal the box fully and test it first in a bucket without the electronics.",
+      "Li-ion 18650 cells: use a protected TP4056 module, never short them, and charge only outside the water.",
+      "Never use or charge it in a pool while people are swimming. Keep all voltages at or below 5-7V.",
+      "Spinning propellers: keep fingers away and use the boat in a tub or small pond first."
+     ]
+    },
+    "simpler": {
+     "how": "Leave out the distance sensor and control. Drive two motors from a phone over Bluetooth and test it in a tub.",
+     "title": "Remote-controlled bathtub boat"
+    },
+    "source_detail": 35,
+    "sources": [],
+    "steps_up": [
+     {
+      "title": "HC-SR04 distance display on a 0.96 inch OLED",
+      "trains": [
+       "sensors",
+       "display"
+      ],
+      "why": "It teaches ultrasonic reading and I2C display basics."
+     },
+     {
+      "title": "Arduino L298N two-motor car",
+      "trains": [
+       "motors",
+       "code"
+      ],
+      "why": "It teaches motor drive and PWM speed control."
+     },
+     {
+      "title": "Wall-following distance-hold robot",
+      "trains": [
+       "control",
+       "sensors"
+      ],
+      "why": "It practises the same feedback loop on land before adding water."
+     },
+     {
+      "title": "Sealed battery-powered ESP32 boat in a tub",
+      "trains": [
+       "power",
+       "mech",
+       "wireless"
+      ],
+      "why": "It tests waterproofing and power in a safe setting."
+     }
+    ],
+    "subjects": [
+     "Embedded Systems",
+     "Basic Electronics",
+     "Control Systems",
+     "Sensors and Instrumentation",
+     "Power Electronics",
+     "Wireless Communication"
+    ],
+    "swaps": [
+     {
+      "from": "Waterproof depth/lidar sensor",
+      "to": "HC-SR04 mounted on the hull top",
+      "why": "It measures to a nearby wall, not the pool floor, and is cheap and easy to find."
+     },
+     {
+      "from": "Custom brushless thrusters",
+      "to": "BO motors with plastic propellers",
+      "why": "They are weaker but easy to find and safe at low voltage."
+     },
+     {
+      "from": "Custom pump or camera barrel",
+      "to": "Leave it out",
+      "why": "The source does not show its purpose."
+     },
+     {
+      "from": "Custom charging contacts",
+      "to": "TP4056 USB charging port",
+      "why": "It is simpler and widely available."
+     }
+    ],
+    "team": 2,
+    "title": "Pool-edge swimming robot",
+    "tools": [
+     "Soldering iron",
+     "Multimeter",
+     "Wire stripper",
+     "Hot glue gun",
+     "Drill"
+    ],
+    "what": "A sealed transparent box holds a controller board, batteries and motors. Propellers on motor shafts push it forward and sideways across the water surface. A downward-facing distance sensor, shown as a red beam, measures the gap to the pool floor or wall so the controller can hold a set distance. A latching orange lid keeps the electronics dry, and a charging or connection point is shown at the pool edge.",
+    "level": 7.5,
+    "level_why": "Waterproofing, thrusters and holding its position all have to work at once."
+   },
+   "shop": {
+    "at": "2026-12-25",
+    "items": {
+     "l298n": {
+      "title": "L298N 2A Based Motor Driver Module",
+      "price": 145,
+      "ok": true,
+      "url": "https://vishaworld.com/products/l298n-2a-based-motor-driver-module"
+     },
+     "dc-gear-motor": {
+      "title": "BO1 100 RPM 9V Dual Shaft Motor",
+      "price": 65,
+      "ok": true,
+      "url": "https://vishaworld.com/products/bo1-dual-shaft-100rpm"
+     },
+     "hc-sr04": {
+      "title": "HC-SR04 Ultrasonic Distance Sensor Module",
+      "price": 90,
+      "ok": true,
+      "url": "https://vishaworld.com/products/ultrasonic-distance-sensor-module-hc-sr04"
+     },
+     "propeller": {
+      "none": true
+     },
+     "esp32-devkit": {
+      "title": "ESP32 Development Board with Wifi and Bluetooth",
+      "price": 500,
+      "ok": true,
+      "url": "https://vishaworld.com/products/esp32-development-board-with-wifi-and-bluetooth"
+     },
+     "18650-cell": {
+      "title": "18650 2000mAh Lithium-Ion Battery",
+      "price": 125,
+      "ok": true,
+      "url": "https://vishaworld.com/products/18650-2000mah-lithium-ion-battery"
+     },
+     "18650-holder": {
+      "title": "3 x 3.7V 18650 Battery Holder",
+      "price": 35,
+      "ok": true,
+      "url": "https://vishaworld.com/products/3-x-3-7v-18650-battery-case-connector"
+     },
+     "switch": {
+      "none": true
+     },
+     "tp4056": {
+      "title": "TP4056 1A Li-ion lithium Battery Charging Module – Type C",
+      "price": 20,
+      "ok": true,
+      "url": "https://vishaworld.com/products/1a-5v-18650-lithium-battery-type-c-usb-tp4056-charging-board-with-protection-charger-module"
+     },
+     "lm2596": {
+      "title": "LM2596 DC-DC Buck Converter Adjustable Step Down Power Supply Module",
+      "price": 80,
+      "ok": true,
+      "url": "https://vishaworld.com/products/lm2596-dc-dc-buck-converter-adjustable-step-down-power-supply-module"
+     },
+     "box": {
+      "none": true
+     },
+     "silicone": {
+      "none": true
+     },
+     "breadboard": {
+      "title": "Medium Size 400 Points Breadboard White",
+      "price": 60,
+      "ok": true,
+      "url": "https://vishaworld.com/products/medium-size-400-points-breadboard-white"
+     },
+     "zero-pcb": {
+      "none": true
+     },
+     "jumper-wires": {
+      "title": "40 Pin 20cm 2.54mm Male to Male Breadboard Dupont Jumper Wire",
+      "price": 60,
+      "ok": true,
+      "url": "https://vishaworld.com/products/40-pin-20cm-2-54mm-male-to-male-breadboard-dupont-jumper-wire"
+     }
+    }
+   },
+   "url": "",
+   "how": "pictures",
+   "up": 0
+  },
+  "bench/me": {
+   "budget": 1500,
+   "examWeeks": 2,
+   "freeFrom": "2026-12-26",
+   "holidayWeeks": 6,
+   "hoursHoliday": 20,
+   "hoursTerm": 5,
+   "name": "Student",
+   "semester": 2,
+   "skills": {},
+   "termEnd": "2027-04-03",
+   "termStart": "2027-01-11",
+   "tools": [
+    "Soldering iron",
+    "Multimeter",
+    "3D printer access",
+    "Wire stripper",
+    "Drill",
+    "Bench power supply",
+    "Oscilloscope"
+   ],
+   "known": []
+  },
+  "bench/parts": {
+   "items": {
+    "jumper-wires": "Jumper wires",
+    "led": "LEDs"
+   }
+  },
+  "projects/nitelite": {
+   "cost": 0,
+   "hours": 0,
+   "notes": "A first-semester project.",
+   "semester": 1,
+   "skills": {
+    "analog": 2,
+    "bread": 2
+   },
+   "title": "NiteLite",
+   "when": "2026-12-09",
+   "level": 2,
+   "tech": []
+  },
+  "projects/rust-in-peace": {
+   "cost": 0,
+   "hours": 0,
+   "notes": "A first-semester project.",
+   "semester": 1,
+   "skills": {
+    "bread": 2,
+    "code": 2,
+    "display": 2,
+    "sensors": 2
+   },
+   "title": "Rust In Peace",
+   "when": "2026-12-01",
+   "level": 2,
+   "tech": [
+    "Arduino"
+   ]
+  }
+ },
+ "pack": {
+  "model": {
+   "about": "Compact wall or shelf security camera housing an ESP32-CAM on its USB baseboard with a clean lens bezel, swivel mounting stand, and ventilation slots.",
+   "make": "3D print the snap-together camera enclosure and articulating bracket in matte white PLA, or repurpose a small plastic project box by cutting square cutouts for the camera lens and micro-USB port.",
+   "parts": [
+    {
+     "name": "Stand Base",
+     "shape": "cylinder",
+     "size": [
+      24,
+      4
+     ],
+     "pos": [
+      0,
+      2,
+      0
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "color": "#2f3542",
+     "print": true,
+     "see_through": false,
+     "explode": [
+      0,
+      -10,
+      0
+     ]
+    },
+    {
+     "name": "Stand Ball Joint",
+     "shape": "sphere",
+     "size": [
+      7
+     ],
+     "pos": [
+      0,
+      10,
+      0
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "color": "#57606f",
+     "print": true,
+     "see_through": false,
+     "explode": [
+      0,
+      -5,
+      0
+     ]
+    },
+    {
+     "name": "Swivel Stem",
+     "shape": "cylinder",
+     "size": [
+      4.5,
+      12
+     ],
+     "pos": [
+      0,
+      18,
+      0
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "color": "#2f3542",
+     "print": true,
+     "see_through": false,
+     "explode": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "name": "Mounting Bracket Collar",
+     "shape": "box",
+     "size": [
+      18,
+      8,
+      12
+     ],
+     "pos": [
+      0,
+      26,
+      0
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "color": "#f1f2f6",
+     "print": true,
+     "see_through": false,
+     "explode": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "name": "Enclosure Back Wall",
+     "shape": "box",
+     "size": [
+      38,
+      52,
+      2.5
+     ],
+     "pos": [
+      0,
+      56,
+      -11.25
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "color": "#f1f2f6",
+     "print": true,
+     "see_through": false,
+     "explode": [
+      0,
+      0,
+      -25
+     ]
+    },
+    {
+     "name": "Enclosure Floor",
+     "shape": "box",
+     "size": [
+      38,
+      2.5,
+      25
+     ],
+     "pos": [
+      0,
+      31.25,
+      0
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "color": "#f1f2f6",
+     "print": true,
+     "see_through": false,
+     "explode": [
+      0,
+      -15,
+      0
+     ]
+    },
+    {
+     "name": "Enclosure Ceiling",
+     "shape": "box",
+     "size": [
+      38,
+      2.5,
+      25
+     ],
+     "pos": [
+      0,
+      80.75,
+      0
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "color": "#f1f2f6",
+     "print": true,
+     "see_through": false,
+     "explode": [
+      0,
+      20,
+      0
+     ]
+    },
+    {
+     "name": "Enclosure Left Wall",
+     "shape": "box",
+     "size": [
+      2.5,
+      47,
+      25
+     ],
+     "pos": [
+      -17.75,
+      56,
+      0
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "color": "#f1f2f6",
+     "print": true,
+     "see_through": false,
+     "explode": [
+      -20,
+      0,
+      0
+     ]
+    },
+    {
+     "name": "Enclosure Right Wall",
+     "shape": "box",
+     "size": [
+      2.5,
+      47,
+      25
+     ],
+     "pos": [
+      17.75,
+      56,
+      0
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "color": "#f1f2f6",
+     "print": true,
+     "see_through": false,
+     "explode": [
+      20,
+      0,
+      0
+     ]
+    },
+    {
+     "name": "ESP32-CAM-MB Baseboard",
+     "shape": "box",
+     "size": [
+      27,
+      40,
+      2
+     ],
+     "pos": [
+      0,
+      52,
+      -5
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "color": "#1e272e",
+     "print": false,
+     "see_through": false,
+     "explode": [
+      0,
+      0,
+      -5
+     ]
+    },
+    {
+     "name": "Micro-USB Port",
+     "shape": "box",
+     "size": [
+      8,
+      3,
+      6
+     ],
+     "pos": [
+      0,
+      33,
+      -5
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "color": "#a4b0be",
+     "print": false,
+     "see_through": false,
+     "explode": [
+      0,
+      -10,
+      0
+     ]
+    },
+    {
+     "name": "ESP32-CAM PCB",
+     "shape": "box",
+     "size": [
+      27,
+      40.5,
+      1.6
+     ],
+     "pos": [
+      0,
+      56,
+      0
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "color": "#1e3799",
+     "print": false,
+     "see_through": false,
+     "explode": [
+      0,
+      0,
+      5
+     ]
+    },
+    {
+     "name": "ESP32 Metal Shield",
+     "shape": "box",
+     "size": [
+      16,
+      18,
+      2.5
+     ],
+     "pos": [
+      0,
+      48,
+      -1.2
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "color": "#dfe4ea",
+     "print": false,
+     "see_through": false,
+     "explode": [
+      0,
+      0,
+      5
+     ]
+    },
+    {
+     "name": "MicroSD Card Slot",
+     "shape": "box",
+     "size": [
+      14,
+      14,
+      1.8
+     ],
+     "pos": [
+      0,
+      46,
+      1.5
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "color": "#ced6e0",
+     "print": false,
+     "see_through": false,
+     "explode": [
+      0,
+      0,
+      8
+     ]
+    },
+    {
+     "name": "OV2640 Sensor Base",
+     "shape": "box",
+     "size": [
+      10,
+      10,
+      2
+     ],
+     "pos": [
+      0,
+      66,
+      1.8
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "color": "#2f3542",
+     "print": false,
+     "see_through": false,
+     "explode": [
+      0,
+      0,
+      8
+     ]
+    },
+    {
+     "name": "OV2640 Lens Barrel",
+     "shape": "cylinder",
+     "size": [
+      3.5,
+      4.5
+     ],
+     "pos": [
+      0,
+      66,
+      5
+     ],
+     "rot": [
+      90,
+      0,
+      0
+     ],
+     "color": "#1e272e",
+     "print": false,
+     "see_through": false,
+     "explode": [
+      0,
+      0,
+      12
+     ]
+    },
+    {
+     "name": "OV2640 Glass Lens",
+     "shape": "cylinder",
+     "size": [
+      2,
+      1
+     ],
+     "pos": [
+      0,
+      66,
+      7.5
+     ],
+     "rot": [
+      90,
+      0,
+      0
+     ],
+     "color": "#2ed573",
+     "print": false,
+     "see_through": false,
+     "explode": [
+      0,
+      0,
+      14
+     ]
+    },
+    {
+     "name": "Flash LED Component",
+     "shape": "box",
+     "size": [
+      3.5,
+      3.5,
+      1.5
+     ],
+     "pos": [
+      6.5,
+      61,
+      1.5
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "color": "#f1f2f6",
+     "print": false,
+     "see_through": false,
+     "explode": [
+      0,
+      0,
+      8
+     ]
+    },
+    {
+     "name": "Enclosure Front Faceplate",
+     "shape": "box",
+     "size": [
+      38,
+      52,
+      2.5
+     ],
+     "pos": [
+      0,
+      56,
+      11.25
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "color": "#f1f2f6",
+     "print": true,
+     "see_through": false,
+     "explode": [
+      0,
+      0,
+      30
+     ]
+    },
+    {
+     "name": "Camera Bezel Accent Ring",
+     "shape": "cylinder",
+     "size": [
+      6.5,
+      3
+     ],
+     "pos": [
+      0,
+      66,
+      12.5
+     ],
+     "rot": [
+      90,
+      0,
+      0
+     ],
+     "color": "#ff4757",
+     "print": true,
+     "see_through": false,
+     "explode": [
+      0,
+      0,
+      35
+     ]
+    },
+    {
+     "name": "Front Tinted Window",
+     "shape": "cylinder",
+     "size": [
+      4,
+      1.5
+     ],
+     "pos": [
+      0,
+      66,
+      12.2
+     ],
+     "rot": [
+      90,
+      0,
+      0
+     ],
+     "color": "#2f3542",
+     "print": false,
+     "see_through": true,
+     "explode": [
+      0,
+      0,
+      34
+     ]
+    },
+    {
+     "name": "Status LED Light Pipe",
+     "shape": "cylinder",
+     "size": [
+      1.2,
+      3
+     ],
+     "pos": [
+      -8,
+      40,
+      12
+     ],
+     "rot": [
+      90,
+      0,
+      0
+     ],
+     "color": "#3742fa",
+     "print": false,
+     "see_through": false,
+     "explode": [
+      0,
+      0,
+      32
+     ]
+    },
+    {
+     "name": "Micro-USB Cable Boot",
+     "shape": "box",
+     "size": [
+      11,
+      6,
+      18
+     ],
+     "pos": [
+      0,
+      24,
+      -5
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "color": "#2f3542",
+     "print": false,
+     "see_through": false,
+     "explode": [
+      0,
+      -20,
+      0
+     ]
+    },
+    {
+     "name": "USB Power Cable",
+     "shape": "cylinder",
+     "size": [
+      2,
+      20
+     ],
+     "pos": [
+      0,
+      10,
+      -5
+     ],
+     "rot": [
+      0,
+      0,
+      0
+     ],
+     "color": "#2f3542",
+     "print": false,
+     "see_through": false,
+     "explode": [
+      0,
+      -20,
+      0
+     ]
+    }
+   ]
+  },
+  "wiring": {
+   "board": {
+    "ref": "U1",
+    "name": "ESP32-CAM AI-Thinker",
+    "type": "esp32"
+   },
+   "wifi": true,
+   "parts": [
+    {
+     "ref": "U2",
+     "name": "ESP32-CAM-MB Shield",
+     "value": "CH340 USB-to-UART Baseboard",
+     "kind": "other",
+     "pins": [
+      "5V",
+      "GND",
+      "TXD",
+      "RXD",
+      "GPIO0",
+      "RST"
+     ]
+    }
+   ],
+   "nets": [
+    {
+     "name": "5V",
+     "kind": "power",
+     "volts": 5,
+     "pins": [
+      "U1.5V",
+      "U2.5V"
+     ]
+    },
+    {
+     "name": "GND",
+     "kind": "ground",
+     "pins": [
+      "U1.GND",
+      "U2.GND"
+     ]
+    },
+    {
+     "name": "UART_RX",
+     "kind": "signal",
+     "pins": [
+      "U1.U0R",
+      "U2.TXD"
+     ]
+    },
+    {
+     "name": "UART_TX",
+     "kind": "signal",
+     "pins": [
+      "U1.U0T",
+      "U2.RXD"
+     ]
+    },
+    {
+     "name": "AUTO_BOOT",
+     "kind": "signal",
+     "pins": [
+      "U1.GPIO0",
+      "U2.GPIO0"
+     ]
+    },
+    {
+     "name": "AUTO_RST",
+     "kind": "signal",
+     "pins": [
+      "U1.RESET",
+      "U2.RST"
+     ]
+    }
+   ],
+   "boardPins": [
+    {
+     "pin": "U0R",
+     "use": "uart"
+    },
+    {
+     "pin": "U0T",
+     "use": "uart"
+    },
+    {
+     "pin": "GPIO0",
+     "use": "digital in"
+    }
+   ],
+   "notes": [
+    "Stack the ESP32-CAM module directly onto the ESP32-CAM-MB baseboard with the camera facing outwards away from the micro USB jack.",
+    "Connect the micro USB cable to a PC or 5V 1A+ USB power adapter to avoid brownout resets during Wi-Fi transmission.",
+    "The ESP32-CAM-MB shield automatically manages GPIO0 and RESET for flashing from the Arduino IDE without needing manual jumper wires.",
+    "Run motionEye on your PC, configure a Network Camera with the MJPEG URL printed to the serial console, and adjust motion sensitivity masks."
+   ]
+  },
+  "wires": [],
+  "steps": [
+   {
+    "title": "Inspect Hardware and Seat the Camera Sensor",
+    "minutes": 10,
+    "do": [
+     "Carefully unpack the ESP32-CAM AI-Thinker board and the OV2640 camera sensor.",
+     "Lift the small plastic latch on the FPC camera connector on the ESP32-CAM board.",
+     "Slide the flat flex cable of the OV2640 sensor into the slot with the gold contacts facing inward toward the board.",
+     "Gently press the plastic latch back down until it snaps closed flush across the connector."
+    ],
+    "check": "The camera ribbon cable is seated straight and locked securely without pulling loose when lightly touched.",
+    "fix": "If the cable slips out easily, flip open the latch completely and ensure the ribbon is inserted all the way before locking.",
+    "careful": ""
+   },
+   {
+    "title": "Stack ESP32-CAM onto the Programmer Shield",
+    "minutes": 10,
+    "do": [
+     "Verify your USB cable is unplugged before assembling the boards.",
+     "Orient the ESP32-CAM board so the OV2640 camera points away from the micro-USB connector on the ESP32-CAM-MB shield.",
+     "Align the two rows of header pins on the ESP32-CAM (U1) with the female sockets on the ESP32-CAM-MB baseboard (U2).",
+     "Press the boards firmly together so pins 5V, GND, U0R, U0T, GPIO0, and RESET seat completely into their mating sockets."
+    ],
+    "check": "Both header rows sit fully flush in the baseboard sockets with no bent or misaligned pins hanging outside.",
+    "fix": "If pins are misaligned, pull the modules apart gently, verify pin 1 orientation, straighten any slightly bent pins, and re-insert straight down.",
+    "careful": ""
+   },
+   {
+    "title": "Install ESP32 Board Support in Arduino IDE",
+    "minutes": 15,
+    "do": [
+     "Open the Arduino IDE on your computer.",
+     "Go to File > Preferences and locate the 'Additional boards manager URLs' field.",
+     "Add 'https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json' (separated by a comma if other URLs exist) and click OK.",
+     "Open Tools > Board > Boards Manager, search for 'esp32' by Espressif Systems, and install the package."
+    ],
+    "check": "Under Tools > Board > esp32, you can see 'AI Thinker ESP32-CAM' listed as an available board.",
+    "fix": "If the package fails to download, check your internet connection and verify the URL does not contain typos or extra spaces.",
+    "careful": ""
+   },
+   {
+    "title": "Connect USB and Verify Serial Port",
+    "minutes": 10,
+    "do": [
+     "Connect the micro-USB data cable between the ESP32-CAM-MB programmer and your computer.",
+     "In the Arduino IDE, open Tools > Board > esp32 and select 'AI Thinker ESP32-CAM'.",
+     "Open Tools > Port and select the serial COM port associated with the CH340 chip on the baseboard.",
+     "Set Tools > CPU Frequency to '240MHz (WiFi/BT)' and Tools > Flash Frequency to '80MHz'."
+    ],
+    "check": "A COM port or /dev/ttyUSB port appears and remains selectable in the Tools > Port menu.",
+    "fix": "If no port appears, verify your USB cable supports data sync and not just charging, or install the CH340 USB-to-UART driver for your operating system.",
+    "careful": ""
+   },
+   {
+    "title": "Configure the CameraWebServer Firmware",
+    "minutes": 15,
+    "do": [
+     "In Arduino IDE, open File > Examples > ESP32 > Camera > CameraWebServer.",
+     "In the sketch tabs, switch to the 'camera_pins.h' tab or the top of the main sketch where camera models are listed.",
+     "Uncomment '#define CAMERA_MODEL_AI_THINKER' and ensure all other camera models remain commented out with '//'.",
+     "Return to the main sketch tab and replace the placeholder text in 'ssid' and 'password' with your local 2.4 GHz Wi-Fi credentials."
+    ],
+    "check": "CAMERA_MODEL_AI_THINKER is the only active camera definition, and your 2.4 GHz Wi-Fi credentials are typed correctly inside the double quotes.",
+    "fix": "If you leave multiple camera models uncommented, the compiler will fail with duplicate pin definition errors.",
+    "careful": ""
+   },
+   {
+    "title": "Upload Firmware and Retrieve Stream IP",
+    "minutes": 15,
+    "do": [
+     "Ensure the ESP32-CAM is still seated on the ESP32-CAM-MB shield connected to USB.",
+     "Click the Upload button in the Arduino IDE to compile and flash the firmware.",
+     "Once upload displays 'Leaving... Hard resetting via RTS pin...', open Tools > Serial Monitor.",
+     "Set the Serial Monitor baud rate to 115200 baud, then press the 'RST' button on the ESP32-CAM-MB shield."
+    ],
+    "check": "The Serial Monitor prints Wi-Fi connection progress dots followed by 'Camera Ready! Use http://<IP_ADDRESS> to connect'.",
+    "fix": "If upload fails with 'Failed to connect to ESP32', hold down the IO0 button on the baseboard while clicking Upload, then release it when flashing begins.",
+    "careful": ""
+   },
+   {
+    "title": "Test Web Streaming in Browser",
+    "minutes": 10,
+    "do": [
+     "Open a web browser on a computer or phone connected to the same Wi-Fi network.",
+     "Enter the IP address printed in the Serial Monitor (e.g., http://192.168.1.100) into the browser address bar.",
+     "Scroll to the bottom of the camera control panel on the web page.",
+     "Click the 'Start Stream' button to begin the live video feed."
+    ],
+    "check": "A live, smooth video stream from the OV2640 sensor appears in your browser window.",
+    "fix": "If the browser cannot reach the IP, ensure the device is on the same local subnet and that your router allows communication between Wi-Fi clients.",
+    "careful": ""
+   },
+   {
+    "title": "Connect Stream to motionEye for Motion Detection",
+    "minutes": 20,
+    "do": [
+     "Install and launch motionEye on your PC, then open its web interface in your browser (default is http://localhost:8765).",
+     "Click the menu icon, open camera settings, and click 'Add Camera'.",
+     "Select 'Network Camera' as the Camera Type.",
+     "Set the URL to 'http://<ESP32_IP>:81/stream' and choose 'MJPEG Camera' as the protocol.",
+     "Enable 'Motion Detection', set desired sensitivity and frame masks, and turn on 'Movie Recording' on motion triggers."
+    ],
+    "check": "motionEye displays the live video feed and creates a saved video recording whenever you wave your hand in front of the lens.",
+    "fix": "Ensure you appended ':81/stream' to the IP address, as port 81 handles the raw MJPEG stream separate from the web UI on port 80.",
+    "careful": ""
+   },
+   {
+    "title": "Deploy and Mount the Security Camera",
+    "minutes": 10,
+    "do": [
+     "Safely unplug the micro-USB cable before moving the hardware to its target location.",
+     "Mount the combined module into an open-air bracket or ventilated enclosure with the camera pointed at the detection zone.",
+     "Reconnect the micro-USB cable to a standard 5V 1A USB wall adapter or powered USB port.",
+     "Refresh motionEye to confirm the stream resumes automatically."
+    ],
+    "check": "The camera powers on, connects to Wi-Fi automatically within 10 seconds, and streams continuously without crashing or rebooting.",
+    "fix": "If the camera reboots continuously under load, switch to a 5V power adapter rated for at least 1.5A to eliminate brownout resets.",
+    "careful": "The ESP32 SoC and voltage regulator become quite warm during continuous video streaming; do not seal the board in an airtight box without ventilation."
+   }
+  ],
+  "ticks": [],
+  "code": "/*\n  ESP32-CAM Security Camera (MJPEG Streamer for motionEye)\n\n  Streams continuous MJPEG video over local Wi-Fi from an OV2640 sensor.\n  Provides an HTTP stream endpoint compatible with motionEye, VLC, or any web browser.\n\n  Board: \"AI Thinker ESP32-CAM\" (Tools > Board > esp32 > AI Thinker ESP32-CAM)\n  CPU Frequency: 240MHz\n  Flash Frequency: 80MHz\n  Flash Mode: QIO\n  Partition Scheme: Huge APP (3MB No OTA/1MB SPIFFS)\n  PSRAM: Enabled\n\n  Required Libraries (included with Arduino-ESP32 Board Package):\n  - WiFi (Built-in)\n  - esp_camera (Built-in with esp32 core)\n  - esp_http_server (Built-in with esp32 core)\n\n  BEFORE UPLOADING:\n  - Enter your local Wi-Fi network credentials in ssid and password below.\n*/\n\n#include \"esp_camera.h\"\n#include <WiFi.h>\n#include \"esp_http_server.h\"\n\n// Wi-Fi Configuration - Change to match your network\nconst char* ssid     = \"YOUR_WIFI_SSID\";\nconst char* password = \"YOUR_WIFI_PASSWORD\";\n\n// AI-Thinker ESP32-CAM Camera Pin Mapping\nconst int PIN_PWDN     = 32;\nconst int PIN_RESET    = -1; // Software reset, pin not wired\nconst int PIN_XCLK     = 0;\nconst int PIN_SIOD     = 26;\nconst int PIN_SIOC     = 27;\n\nconst int PIN_Y9       = 35;\nconst int PIN_Y8       = 34;\nconst int PIN_Y7       = 39;\nconst int PIN_Y6       = 36;\nconst int PIN_Y5       = 21;\nconst int PIN_Y4       = 19;\nconst int PIN_Y3       = 18;\nconst int PIN_Y2       = 5;\nconst int PIN_VSYNC    = 25;\nconst int PIN_HREF     = 23;\nconst int PIN_PCLK     = 22;\n\n// Optional onboard flash LED pin\nconst int PIN_FLASH_LED = 4;\n\n// Multipart boundary identifier for the MJPEG stream\n#define PART_BOUNDARY \"123456789000000000000987654321\"\nstatic const char* STREAM_CONTENT_TYPE = \"multipart/x-mixed-replace;boundary=\" PART_BOUNDARY;\nstatic const char* STREAM_BOUNDARY     = \"\\r\\n--\" PART_BOUNDARY \"\\r\\n\";\nstatic const char* STREAM_PART         = \"Content-Type: image/jpeg\\r\\nContent-Length: %u\\r\\n\\r\\n\";\n\nhttpd_handle_t stream_httpd = NULL;\n\n// Handler responsible for streaming continuous JPEG frames to connected clients\nstatic esp_err_t stream_handler(httpd_req_t *req) {\n  camera_fb_t *fb = NULL;\n  esp_err_t res = ESP_OK;\n  size_t _jpg_buf_len = 0;\n  uint8_t *_jpg_buf = NULL;\n  char part_buf[64];\n\n  res = httpd_resp_set_type(req, STREAM_CONTENT_TYPE);\n  if (res != ESP_OK) {\n    return res;\n  }\n\n  // Allow cross-origin requests for dashboard integration\n  httpd_resp_set_hdr(req, \"Access-Control-Allow-Origin\", \"*\");\n\n  while (true) {\n    // Grab the latest available frame buffer from the camera\n    fb = esp_camera_fb_get();\n    if (!fb) {\n      Serial.println(F(\"[ERROR] Camera frame capture failed\"));\n      res = ESP_FAIL;\n    } else {\n      if (fb->format != PIXFORMAT_JPEG) {\n        bool jpeg_converted = frame2jpg(fb, 80, &_jpg_buf, &_jpg_buf_len);\n        esp_camera_fb_return(fb);\n        fb = NULL;\n        if (!jpeg_converted) {\n          Serial.println(F(\"[ERROR] JPEG compression failed\"));\n          res = ESP_FAIL;\n        }\n      } else {\n        _jpg_buf_len = fb->len;\n        _jpg_buf = fb->buf;\n      }\n    }\n\n    if (res == ESP_OK) {\n      res = httpd_resp_send_chunk(req, STREAM_BOUNDARY, strlen(STREAM_BOUNDARY));\n    }\n    if (res == ESP_OK) {\n      size_t hlen = snprintf(part_buf, 64, STREAM_PART, (uint32_t)_jpg_buf_len);\n      res = httpd_resp_send_chunk(req, part_buf, hlen);\n    }\n    if (res == ESP_OK) {\n      res = httpd_resp_send_chunk(req, (const char *)_jpg_buf, _jpg_buf_len);\n    }\n\n    // Return the frame buffer to the driver queue\n    if (fb) {\n      esp_camera_fb_return(fb);\n      fb = NULL;\n      _jpg_buf = NULL;\n    } else if (_jpg_buf) {\n      free(_jpg_buf);\n      _jpg_buf = NULL;\n    }\n\n    // If client disconnected or socket timed out, exit the loop cleanly\n    if (res != ESP_OK) {\n      break;\n    }\n  }\n\n  return res;\n}\n\n// Starts the lightweight HTTP server on port 80\nvoid startCameraServer() {\n  httpd_config_t config = HTTPD_DEFAULT_CONFIG();\n  config.server_port = 80;\n  config.ctrl_port = 80;\n\n  httpd_uri_t stream_uri = {\n    .uri       = \"/\",\n    .method    = HTTP_GET,\n    .handler   = stream_handler,\n    .user_ctx  = NULL\n  };\n\n  httpd_uri_t stream_alt_uri = {\n    .uri       = \"/stream\",\n    .method    = HTTP_GET,\n    .handler   = stream_handler,\n    .user_ctx  = NULL\n  };\n\n  Serial.println(F(\"[SERVER] Starting MJPEG stream HTTP server on port 80...\"));\n  if (httpd_start(&stream_httpd, &config) == ESP_OK) {\n    httpd_register_uri_handler(stream_httpd, &stream_uri);\n    httpd_register_uri_handler(stream_httpd, &stream_alt_uri);\n    Serial.println(F(\"[SERVER] Server started successfully.\"));\n  } else {\n    Serial.println(F(\"[ERROR] Failed to start HTTP server!\"));\n  }\n}\n\nvoid setup() {\n  // Initialize Serial interface for status and debugging\n  Serial.begin(115200);\n  delay(1000);\n  Serial.println();\n  Serial.println(F(\"========================================\"));\n  Serial.println(F(\"    ESP32-CAM Security Camera Stream    \"));\n  Serial.println(F(\"========================================\"));\n\n  // Configure onboard LED pin as output (kept OFF by default to avoid blinding)\n  pinMode(PIN_FLASH_LED, OUTPUT);\n  digitalWrite(PIN_FLASH_LED, LOW);\n\n  // Configure camera hardware options\n  camera_config_t config;\n  config.ledc_channel = LEDC_CHANNEL_0;\n  config.ledc_timer   = LEDC_TIMER_0;\n  config.pin_d0       = PIN_Y2;\n  config.pin_d1       = PIN_Y3;\n  config.pin_d2       = PIN_Y4;\n  config.pin_d3       = PIN_Y5;\n  config.pin_d4       = PIN_Y6;\n  config.pin_d5       = PIN_Y7;\n  config.pin_d6       = PIN_Y8;\n  config.pin_d7       = PIN_Y9;\n  config.pin_xclk     = PIN_XCLK;\n  config.pin_pclk     = PIN_PCLK;\n  config.pin_vsync    = PIN_VSYNC;\n  config.pin_href     = PIN_HREF;\n  config.pin_sccb_sda = PIN_SIOD;\n  config.pin_sccb_scl = PIN_SIOC;\n  config.pin_pwdn     = PIN_PWDN;\n  config.pin_reset    = PIN_RESET;\n  config.xclk_freq_hz = 20000000;\n  config.pixel_format = PIXFORMAT_JPEG;\n\n  // Use higher resolution and multiple buffers if PSRAM is present\n  if (psramFound()) {\n    Serial.println(F(\"[PSRAM] External PSRAM detected. Enabling VGA resolution & double buffering.\"));\n    config.frame_size = FRAMESIZE_VGA;   // 640x480 resolution (ideal for motionEye)\n    config.jpeg_quality = 12;            // 10-63 lower means higher quality\n    config.fb_count = 2;                 // Use double buffering\n    config.fb_location = CAMERA_FB_IN_PSRAM;\n    config.grab_mode = CAMERA_GRAB_LATEST; // Always supply the newest frame to minimize latency\n  } else {\n    Serial.println(F(\"[PSRAM] No PSRAM detected. Falling back to QVGA and single buffer.\"));\n    config.frame_size = FRAMESIZE_QVGA;  // 320x240 resolution for internal RAM\n    config.jpeg_quality = 15;\n    config.fb_count = 1;\n    config.fb_location = CAMERA_FB_IN_DRAM;\n    config.grab_mode = CAMERA_GRAB_WHEN_EMPTY;\n  }\n\n  // Initialize the camera hardware and verify presence\n  esp_err_t err = esp_camera_init(&config);\n  if (err != ESP_OK) {\n    Serial.printf(\"[ERROR] Camera init failed with error 0x%x\\n\", err);\n    Serial.println(F(\"[HINT] Check ribbon cable connection and ensure board has clean 5V power.\"));\n    while (true) {\n      delay(1000); // Halt execution if sensor is absent\n    }\n  }\n  Serial.println(F(\"[CAMERA] OV2640 sensor initialized successfully.\"));\n\n  // Adjust camera sensor orientation (AI-Thinker modules are typically mounted upside down)\n  sensor_t *s = esp_camera_sensor_get();\n  if (s != NULL) {\n    s->set_vflip(s, 1);    // Vertical flip\n    s->set_hmirror(s, 0);  // Horizontal mirror\n    s->set_brightness(s, 1); // Slightly increase brightness\n    s->set_saturation(s, 0);\n  }\n\n  // Connect to Wi-Fi network\n  Serial.printf(\"[WIFI] Connecting to %s\", ssid);\n  WiFi.mode(WIFI_STA);\n  WiFi.begin(ssid, password);\n\n  unsigned long startAttemptTime = millis();\n  // Keep trying to connect for up to 20 seconds\n  while (WiFi.status() != WL_CONNECTED && millis() - startAttemptTime < 20000) {\n    delay(500);\n    Serial.print(\".\");\n  }\n  Serial.println();\n\n  if (WiFi.status() == WL_CONNECTED) {\n    Serial.println(F(\"[WIFI] Connected successfully!\"));\n    Serial.print(F(\"[WIFI] IP Address: \"));\n    Serial.println(WiFi.localIP());\n    Serial.println(F(\"----------------------------------------\"));\n    Serial.println(F(\"motionEye Configuration:\"));\n    Serial.print(F(\" Camera Type : Network Camera\\n\"));\n    Serial.print(F(\" URL         : http://\"));\n    Serial.print(WiFi.localIP());\n    Serial.println(F(\"/\"));\n    Serial.println(F(\"----------------------------------------\"));\n\n    // Start streaming server\n    startCameraServer();\n  } else {\n    Serial.println(F(\"[ERROR] Wi-Fi connection timed out. Verify credentials and reset board.\"));\n  }\n}\n\nvoid loop() {\n  // Non-blocking loop: monitor Wi-Fi and reconnect if dropped\n  static unsigned long lastWifiCheck = 0;\n  if (millis() - lastWifiCheck > 10000) {\n    lastWifiCheck = millis();\n    if (WiFi.status() != WL_CONNECTED) {\n      Serial.println(F(\"[WIFI] Connection lost! Reconnecting...\"));\n      WiFi.reconnect();\n    }\n  }\n\n  // All MJPEG streaming is handled in background FreeRTOS tasks spawned by httpd\n  delay(10);\n}"
+ }
+}

@@ -1,0 +1,2 @@
+import { openPost, getVideo, getImage, keyOf } from '../netlify/lib/read.mjs';
+for (const u of process.argv.slice(2)) { const g = await openPost(u); console.log('\n' + u, keyOf(u)); if (!g) { console.log('NOTHING'); continue; } const v = await getVideo(g.video), i = await getImage(g.images[0]); console.log(g.site, '|', g.by, '|', g.secs + 's', '| video', v && v.type + ' ' + v.buf.length + (v.cut ? ' cut' : ''), '| image', i && i.buf.length, '| pics', g.images.length, '\n ', JSON.stringify(g.text.slice(0, 260))); }
