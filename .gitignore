@@ -1,0 +1,9 @@
+node_modules
+.netlify
+.env*
+.draft
+__pycache__
+# copied from public/vendor when the picture tools run
+tools/*/three.min.js
+# stills from other people's reels, only used in the private draft
+draft/pics

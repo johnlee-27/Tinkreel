@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Tinkreel</title>
+<meta name="description" content="Save a hardware project you saw in a reel or a LinkedIn post. Find out if you can build it now, then get the parts, wiring, code and steps.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#dfeeea">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/apple.png">
+<meta name="apple-mobile-web-app-title" content="Tinkreel">
+<link rel="preload" href="/fonts/head.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/js/theme.js"></script>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/viewer.css">
+<script src="/js/draw.js" defer></script><script src="/js/parts.js" defer></script><script src="/js/core.js" defer></script><script src="/js/sync.js" defer></script><script src="/js/viewer.js" defer></script><script src="/js/share3d.js" defer></script><script src="/js/tinker.js" defer></script><script src="/js/made.js" defer></script><script src="/js/views.js" defer></script><script src="/js/film.js" defer></script><script src="/js/app.js" defer></script>
+</head><body>
+<div id="home" hidden>
+<header class="nav"><a class="logo" href="#home">Tinkreel</a><nav aria-label="On this page"><a href="#gets" data-jump="gets">What you get</a><a href="#sorts" data-jump="sorts">How it sorts</a><a href="#asks" data-jump="asks">Questions</a></nav><button class="sq line" data-look aria-label="Switch between light and dark"></button><a class="btn dark" href="#dash" id="navIn">Log in</a></header>
+<div class="track" id="track"><div class="stage"><canvas id="film" width="760" height="760" aria-hidden="true"></canvas><div class="tags" id="tags" aria-hidden="true"></div>
+<section class="sc live"><h1>Saved it?<br>Build it.</h1><p>Paste a hardware reel or a LinkedIn post. Find out if you can really build it, then get the parts, the wiring and the code.</p><div class="acts"><a class="btn dark" href="#dash" data-in>Log in</a><a class="btn line" href="#gets" data-jump="gets">See what you get</a></div></section>
+<section class="sc"><h2>It watches the reel for you</h2><p>The video, the sound and the caption, second by second. It tells you what it saw and what it had to fill in.</p><dl class="card"><div><dt>At 0:03</dt><dd>An ESP32 board</dd></div><div><dt>At 0:09</dt><dd>A small OLED screen</dd></div><div><dt>At 0:14</dt><dd>An SG90 servo</dd></div><div><dt>Filled in</dt><dd>A touch sensor</dd></div></dl></section>
+<section class="sc"><h2>Then it's honest with you</h2><p>Your semester, your builds, your free hours and your budget decide which group it goes in.</p><ul class="card grp"><li class="g0">Build now</li><li class="g1 on">Within reach<small>Learn the ESP32 first</small></li><li class="g2">Slightly ambitious</li><li class="g3">Ambitious</li></ul></section>
+<section class="sc"><h2>Priced on Lamington Road</h2><p>Only parts Mumbai shops stock, checked against a shop's own listings. What you already own comes off the bill.</p><dl class="card"><div><dt>Parts shown</dt><dd>₹825</dd></div><div><dt>Jumper wires, set of 40</dt><dd>₹60</dd></div><div class="tt"><dt>To buy</dt><dd>₹885</dd></div></dl></section>
+<section class="sc"><h2>Wired before you touch a wire</h2><p>The diagram and the code share the same pins, and common mistakes are caught before you power anything.</p><pre class="card">const int SDA_PIN = 21;
+const int SCL_PIN = 22;
+const int SERVO   = 18;
+const int TOUCH   = 27;</pre></section>
+<section class="sc"><h2>Too hard today? It waits</h2><p>A drone or a submarine stays on your roadmap with what to learn first. You get an alert when it comes within reach.</p></section>
+<section class="sc"><h2>It ends up on your desk</h2><p>Tick off parts, wires and steps as you go. Every finished build raises what you can take on next.</p><div class="acts"><a class="btn dark" href="#dash" data-in>Log in</a></div></section>
+</div></div>
+<section class="sect" id="gets"><div class="wrap"><h2>One link in, all of this out</h2><p class="sum">The desk robot from the story, the way it looks on your bench.</p><div class="demo"><div class="picks" role="tablist" aria-label="What you get" id="picks"></div><div class="card out" id="out" role="tabpanel"></div></div></div></section>
+<section class="sect" id="sorts"><div class="wrap road1"><div><h2>Eight semesters, eight pins</h2><p class="sum">Your degree is drawn as a chip. Finish a semester and its pin gets soldered in. Every project you save waits at the pin where you should be ready for it.</p><p class="sum">You can always move one yourself. Finish a build and the rest are sorted again.</p></div><div id="demoChip"></div></div></section>
+<section class="sect" id="asks"><div class="wrap faq"><h2>Fair questions</h2><div>
+<details open><summary>Does it really watch the video?</summary><p>Yes, for public Instagram reels, LinkedIn videos and YouTube links. A few reels, often ones with licensed music, only give out the caption and the cover picture. For those, add a screen recording and it watches that.</p></details>
+<details><summary>Does it work on my phone?</summary><p>Yes. Open it in your phone's browser and add it to the home screen. On Android it then shows up when you tap Share on a reel. On an iPhone, copy the link and paste it. Links you save with no signal go up later.</p></details>
+<details><summary>Where do the prices come from?</summary><p>From Visha World's own listings on Lamington Road, checked when the project is read. Parts it can't match are shown as estimates.</p></details>
+<details><summary>Can I trust the wiring and code?</summary><p>Treat them as a first draft. The wiring goes through a rule check for shared ground, LED resistors, motor drive and pin limits. Nothing is simulated and the code isn't compiled, so test each part as you add it.</p></details>
+<details><summary>Can I 3D print the case or order a circuit board?</summary><p>Yes. Every project with a case gets print files, and every wiring diagram becomes a full KiCad project, with a schematic and a board you can open and change. Each comes with a prompt, so you can make your own version in any AI tool. Test the board on paper and print one small piece first.</p></details>
+<details><summary>Can I change a project?</summary><p>Yes. Download it as one file, take it to Claude, ChatGPT or Gemini, and change whatever you like. Then paste the answer back. You see every change before you accept it, and the old version is kept.</p></details>
+<details><summary>Who can see my projects?</summary><p>Only you, once you log in. To work out a project, the post and what you add are sent to Google's Gemini.</p></details>
+</div></div></section>
+<footer class="foot"><div class="wrap"><a class="logo" href="#home">Tinkreel</a><p>Prices are estimates until you check them at the shop. Wiring checks follow rules and are not a simulation.</p></div></footer>
+</div>
+<div id="login" hidden><a class="logo" href="#home">Tinkreel</a><div id="gate"></div></div>
+<div id="app" hidden>
+<aside><a class="logo" href="#dash">Tinkreel</a><div class="who" id="who"></div><nav id="menu" aria-label="Your bench"></nav></aside>
+<div class="main"><div class="top"><a class="logo" href="#dash">Tinkreel</a><form id="bar"><input id="link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Link to a reel or post" placeholder="Paste a reel or post link"><button type="button" class="sq line" id="moreBtn" aria-label="Add a video, screenshot or caption"></button><button class="dark" id="go">Paste</button></form><button class="sq line" data-look aria-label="Switch between light and dark"></button><button class="sq line" id="bell" aria-expanded="false" aria-controls="pop"></button><div id="pop" role="dialog" aria-label="Updates" hidden></div></div><main id="view"></main></div>
+<nav id="edge" aria-label="Main"></nav></div>
+<dialog id="sheet" aria-labelledby="shT"><form id="slot"><h2 id="shT">Add a project</h2><div class="lk"><label class="fl">Link to the reel or post<input id="link2" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="You can paste several at once"></label><button type="button" class="line" id="paste2">Paste</button></div><label class="fl">Or your own idea, in a line or two<textarea id="cap" rows="2"></textarea></label><label class="fl">Screen recording or screenshots<input id="files" type="file" accept="image/*,video/*" multiple></label><p class="soft sm">The link is enough for most public posts. Add a recording when a post is private or its video can't be opened.</p><div class="acts"><button class="dark">Check it</button><button type="button" class="line" id="shX">Cancel</button></div></form></dialog>
+<dialog id="more" aria-label="More pages"><nav id="moreNav"></nav></dialog>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<noscript><p style="padding:24px">Tinkreel needs JavaScript to run.</p></noscript>
+</body></html>

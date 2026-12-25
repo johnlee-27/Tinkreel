@@ -1,0 +1,18 @@
+{
+  "name": "Tinkreel",
+  "short_name": "Tinkreel",
+  "description": "Save hardware projects from reels and find out which ones you can build.",
+  "id": "/",
+  "start_url": "/#dash",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#dfeeea",
+  "theme_color": "#dfeeea",
+  "icons": [
+    { "src": "/icons/192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "share_target": { "action": "/", "method": "GET", "params": { "title": "title", "text": "text", "url": "url" } },
+  "shortcuts": [{ "name": "Projects", "url": "/#projects" }, { "name": "Shopping list", "url": "/#shopping" }]
+}
