@@ -1,0 +1,11 @@
+{
+  "name": "tinkreel",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Turns a saved hardware reel into a build plan: parts, wiring, code, steps, 3D print files and a KiCad board.",
+  "author": "Swarit Khanang",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": { "test": "node test/make.mjs && node test/tinker.mjs", "test:all": "bash test/run.sh" },
+  "dependencies": { "@google/genai": "^3.12.0", "@netlify/blobs": "^11.1.15", "@netlify/functions": "^7.1.1" }
+}

@@ -1,0 +1,63 @@
+// Asking the model. Uses the owner's own Gemini key when there is one, otherwise Netlify's AI Gateway,
+// and steps down to a lighter model when the first one is busy or out of free requests.
+import { GoogleGenAI } from '@google/genai';
+import { change, readJSON, writeJSON } from './store.mjs';
+import { oops, unseal } from './auth.mjs';
+
+const BEST = own => ['gemini-3.8-flash', own ? 'gemini-3.6-flash' : 'gemini-3.7-flash', 'gemini-3.5-flash-lite'], LIGHT = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+const PRICE = { 'gemini-3.8-flash': [.75, 3.75], 'gemini-3.7-flash': [.75, 3.75], 'gemini-3.5-flash-lite': [.3, 2.5], 'gemini-3.1-flash-lite': [.25, 1.5], 'gemini-3.1-flash-lite-image': [.25, 30], 'gemini-2.5-flash-image': [.3, 30] };
+export const MONTH_USD = +(process.env.AI_MONTH_USD || .85); // the included AI stops here, so it can never use up the site's hosting credits
+const month = () => new Date().toISOString().slice(0, 7);
+export const usage = () => readJSON('usage/' + month()).then(u => u || { usd: 0, calls: 0, by: {} });
+export const conf = () => readJSON('app/config').then(c => c || {});
+export async function keys() { const c = await conf(), get = async (e, k) => process.env[e] || (c[k] ? await unseal(c[k]).catch(() => '') : ''); return { gemini: await get('RTB_GEMINI_KEY', 'gemini'), apify: await get('APIFY_TOKEN', 'apify') }; }
+
+let fake = null; export const useFakeAI = f => { fake = f; };
+function client(key, apiVersion) {
+  if (key) return new GoogleGenAI({ apiKey: key, vertexai: false, apiVersion, httpOptions: { baseUrl: 'https://generativelanguage.googleapis.com' } });
+  if (!process.env.GEMINI_API_KEY) throw oops(503, 'The AI is not ready yet. Try again in a minute, or add a free Gemini key in Settings.', 'noai'); return new GoogleGenAI({ vertexai: false, apiVersion });
+}
+// Ways to ask, fullest first. A way that is refused is skipped from then on.
+const WAYS = [{ v: 'v1beta', think: 1, mime: 1 }, { v: 'v1beta', mime: 1 }, { v: 'v1', mime: 0 }]; let way = 0;
+async function spend(uid, model, m, own) {
+  const [i, o] = PRICE[model] || [1, 5], usd = own ? 0 : ((m.promptTokenCount || 0) * i + ((m.candidatesTokenCount || 0) + (m.thoughtsTokenCount || 0)) * o) / 1e6;
+  await change('usage/' + month(), u => { u.usd = (u.usd || 0) + usd; u.calls = (u.calls || 0) + 1; u.by ||= {}; const b = u.by[uid] ||= { usd: 0, calls: 0 }; b.usd += usd; b.calls++; return u; }, {}).catch(() => {}); return usd;
+}
+export function parse(t) {
+  let s = String(t || '').trim().replace(/^```\w*\n?/, '').replace(/\n?```$/, ''); const a = s.search(/[[{]/); if (a > 0) s = s.slice(a);
+  try { return JSON.parse(s); } catch {} const e = Math.max(s.lastIndexOf('}'), s.lastIndexOf(']')); if (e > 0) try { return JSON.parse(s.slice(0, e + 1).replace(/,\s*([}\]])/g, '$1')); } catch {} return null;
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+export async function ask({ uid, prompt, media = [], json = true, light = false, think = 'LOW', max = 16000, onText }) {
+  if (fake) return fake({ prompt, media, json, onText });
+  const k = (await keys()).gemini; if (!k && (await usage()).usd >= MONTH_USD) throw oops(402, 'This month\'s included AI is used up. Add a free Gemini key in Settings to carry on now.', 'spent');
+  const contents = [{ role: 'user', parts: [...media, { text: prompt }] }], notes = []; let last, sent = false, tries = 0;
+  for (const model of light ? LIGHT : BEST(!!k)) for (let w = way, again = 0; w < WAYS.length && tries < 9;) {
+    const W = WAYS[w], config = { maxOutputTokens: max, temperature: json ? .4 : .5, ...(json && W.mime ? { responseMimeType: 'application/json' } : {}), ...(think && W.think ? { thinkingConfig: { thinkingLevel: think } } : {}) }; tries++;
+    try {
+      const ai = client(k, W.v); let text = '', m = {}, stop = ''; sent = false;
+      if (onText) { for await (const c of await ai.models.generateContentStream({ model, contents, config })) { if (c.text) { sent = true; text += c.text; onText(c.text, text); } m = c.usageMetadata || m; stop = (c.candidates && c.candidates[0] && c.candidates[0].finishReason) || stop; } }
+      else { const r = await ai.models.generateContent({ model, contents, config }); text = r.text || ''; m = r.usageMetadata || {}; stop = (r.candidates && r.candidates[0] && r.candidates[0].finishReason) || ''; }
+      way = w; await spend(uid, model, m, !!k);
+      if (!json) { if (!text.trim()) throw new Error('empty ' + stop); return { text, cut: stop === 'MAX_TOKENS', model }; }
+      const v = parse(text); if (v) return { value: v, model }; if (stop === 'MAX_TOKENS') max = Math.min(48000, max * 2); throw new Error('bad json ' + stop + ' ' + text.slice(0, 80));
+    } catch (e) {
+      if (e.code === 'noai') throw e; last = e; const s = e.status || +(/\b(4\d\d|5\d\d)\b/.exec(e.message || '') || [])[1] || 0; notes.push(`${model} ${W.v}/${w} ${s} ${String(e.message).slice(0, 260)}`); console.log('ai', notes.at(-1));
+      if (sent) throw oops(502, 'The answer was cut off. Ask again.'); if (/tokens_exceeded|size exceeds/.test(e.message)) { await writeJSON('app/ai-last', { at: Date.now(), notes }).catch(() => {}); throw oops(413, 'That is too big for the included AI. Add a free Gemini key in Settings, or a shorter recording.', 'big'); } if (s === 400 || s === 404) { w++; continue; } if (s === 429 || s === 403 || again++) break; await wait(900);
+    }
+  }
+  await writeJSON('app/ai-last', { at: Date.now(), notes }).catch(() => {});
+  const s = last && last.status; throw oops(s === 429 ? 429 : 502, s === 429 ? 'The AI has reached its free limit for now. Your link is saved, so try again in a while.' : 'The AI did not answer properly. Try again in a minute.', s === 429 ? 'limit' : 'ai');
+}
+// Makes a picture. Used only for a project that has no picture of its own.
+export async function draw({ uid, prompt }) {
+  if (fake) return fake({ prompt, image: true }); const k = (await keys()).gemini; if (!process.env.GEMINI_API_KEY && !k) throw oops(503, 'No AI for pictures.', 'noai'); let last;
+  if ((await usage()).usd >= MONTH_USD) throw oops(402, 'This month\'s included AI is used up.', 'spent');
+  for (const [own, model] of [...(process.env.GEMINI_API_KEY ? [['', 'gemini-3.1-flash-lite-image'], ['', 'gemini-2.5-flash-image']] : []), ...(k ? [[k, 'gemini-2.5-flash-image']] : [])]) try {
+    const r = await client(own, 'v1beta').models.generateContent({ model, contents: [{ role: 'user', parts: [{ text: prompt }] }], config: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: '4:3' } } }); await spend(uid, model, r.usageMetadata || {}, !!own);
+    const d = (r.candidates?.[0]?.content?.parts || []).find(p => p.inlineData && p.inlineData.data); if (d) return { type: d.inlineData.mimeType || 'image/png', buf: Buffer.from(d.inlineData.data, 'base64') }; last = new Error('no image');
+  } catch (e) { last = e; console.log('draw', model, String(e.message).slice(0, 300)); }
+  throw last;
+}
+export const picture = g => ({ inlineData: { mimeType: g.type, data: g.buf.toString('base64') } });
+export async function testKey(key) { const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', { headers: { 'x-goog-api-key': key }, signal: AbortSignal.timeout(15000) }); return r.ok; }
