@@ -42,8 +42,10 @@ const Net = (() => {
   // While the server is working on something, look again every few seconds. Otherwise stay quiet.
   function poll() { clearTimeout(pollT); const on = [...S.ideas.values()].some(i => i.work && Date.now() - num(i.work.at) < 9e5); if (on) pollT = setTimeout(() => document.hidden ? poll() : pull(true).then(poll), 2600); }
   addEventListener('online', () => { flush(); pull(true); }); document.addEventListener('visibilitychange', () => { if (document.hidden) { if (base.out.length) { clearTimeout(flushT); flush(); } } else { pull(); flush(); poll(); } });
+  // Waits until what was just changed here has reached the server.
+  const settle = async () => { for (let i = 0; i < 20 && base.out.length; i++) { await flush(); if (base.out.length) await new Promise(r => setTimeout(r, 150)); } };
   return {
-    call, add, push, pull, flush, wipe, merge, parked, get rev() { return base.rev; }, get me() { return base.me; }, get fresh() { return live || !navigator.onLine; }, get waiting() { return base.out.length + base.adds.length; },
+    call, add, push, pull, flush, settle, wipe, merge, parked, get rev() { return base.rev; }, get me() { return base.me; }, get fresh() { return live || !navigator.onLine; }, get waiting() { return base.out.length + base.adds.length; },
     on(a, b, c) { onChange = a; onOut = b; onAdded = c; },
     async wake() { const v = await kv('readonly', s => s.get('state')); if (v && v.me) { base = { ...base, ...v }; for (const [p, d] of Object.entries(base.docs)) put(p, d); return true; } return false; },
     async enter(me) { if (base.me && base.me.email !== me.email) await wipe(); base.me = me; S.ideas.clear(); S.built.clear(); S.pings.clear(); for (const [p, d] of Object.entries(base.docs)) put(p, d); await keep(true); await pull(true); flush(); }

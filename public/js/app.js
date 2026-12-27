@@ -1,8 +1,10 @@
 // Tinkreel: moving between pages, every click, and start-up.
 const view = $('view'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches; let v3 = null, dirty = false, booted = false;
-const PAGES = { dash: ['Home', dashView], projects: ['Projects', projectsView], roadmap: ['Roadmap', roadmapView], shopping: ['Shopping', shoppingView], built: ['Built', builtView], kit: ['My kit', kitView], settings: ['Settings', settingsView] };
+// The community is only loaded when someone opens it.
+const social = (r, id) => { if (typeof Crew !== 'undefined') return Crew.show(r, id); part('community').then(() => render(true)).catch(() => { S.noCrew = true; render(true); }); return `<div class="card empty big">${bot(S.noCrew ? 'sad' : 'busy')}<div><h3>${S.noCrew ? 'The community needs a connection' : 'Opening the community'}</h3><p class="soft">${S.noCrew ? 'Try again when you are online.' : 'One moment.'}</p></div></div>`; };
+const PAGES = { dash: ['Home', dashView], projects: ['Projects', projectsView], community: ['Community', () => social('community')], roadmap: ['Roadmap', roadmapView], shopping: ['Shopping', shoppingView], built: ['Built', builtView], kit: ['My kit', kitView], settings: ['Settings', settingsView] };
 const GATES = ['login', 'signup', 'forgot'];
-const route = () => { const h = location.hash.slice(1); if (h.startsWith('idea-')) return ['idea', h.slice(5)]; if (h.startsWith('setup-')) { S.code = h.slice(6); return ['gate', 'signup']; } if (GATES.includes(h)) return ['gate', h]; return [PAGES[h] ? h : 'home']; };
+const route = () => { const h = location.hash.slice(1); if (h.startsWith('idea-')) return ['idea', h.slice(5)]; if (/^(post|share)-/.test(h)) return [h.split('-')[0], h.slice(h.indexOf('-') + 1)]; if (h === 'share') return ['share', '']; if (h.startsWith('setup-')) { S.code = h.slice(6); return ['gate', 'signup']; } if (h.startsWith('join-')) { S.invite = h.slice(5); return ['gate', 'signup']; } if (GATES.includes(h)) return ['gate', h]; return [PAGES[h] ? h : 'home']; };
 const go = h => { if (location.hash === '#' + h) render(true); else location.hash = h; };
 const typing = () => { const e = document.activeElement; return e && view.contains(e) && /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) && !/checkbox|range|search/.test(e.type); };
 
@@ -26,14 +28,14 @@ let where = '', asked = 0, askForce = false;
 function render(force) { askForce ||= !!force; if (!asked) asked = requestAnimationFrame(() => { asked = 0; const f = askForce; askForce = false; draw(f); }); }
 function draw(force) {
   let [r, id] = route(); const me = Net.me; if (!booted) return;
-  if (me && (r === 'gate' && !S.recovery)) { history.replaceState(null, '', '#dash'); r = 'dash'; } if (!me && r !== 'home' && r !== 'gate') { S.next = location.hash; history.replaceState(null, '', S.code ? '#signup' : '#login'); r = 'gate'; id = S.code ? 'signup' : 'login'; } if (S.recovery) r = 'gate';
+  if (me && (r === 'gate' && !S.recovery && !S.start)) { history.replaceState(null, '', '#dash'); r = 'dash'; } if (!me && r !== 'home' && r !== 'gate') { S.next = location.hash; const up = S.code || (r === 'post' && S.hello && S.hello.join === 'open'); if (r === 'post') taste(id); history.replaceState(null, '', up ? '#signup' : '#login'); r = 'gate'; id = up ? 'signup' : 'login'; } if (S.recovery || S.start) r = 'gate';
   $('home').hidden = r !== 'home'; $('login').hidden = r !== 'gate'; $('app').hidden = r === 'home' || r === 'gate';
-  if (r === 'home') { closeIdea(); if (!S.demo) { S.demo = 1; demo('verdict'); $('demoChip').innerHTML = chipFig({ now: 2, sel: 2, count: { 2: 2, 4: 3, 6: 1 }, still: true }); } $('navIn').textContent = me ? 'Open my bench' : 'Log in'; document.querySelectorAll('[data-in]').forEach(a => a.textContent = me ? 'Open my bench' : 'Log in'); where = 'home'; return Film.start(); }
+  if (r === 'home') { closeIdea(); if (!S.demo) { S.demo = 1; demo('verdict'); $('demoChip').innerHTML = chipFig({ now: 2, sel: 2, count: { 2: 2, 4: 3, 6: 1 }, still: true }); $('demoPost').innerHTML = demoPost(); } $('navIn').textContent = me ? 'Open my bench' : 'Log in'; document.querySelectorAll('[data-in]').forEach(a => a.textContent = me ? 'Open my bench' : 'Get started'); where = 'home'; return Film.start(); }
   Film.stop();
-  if (r === 'gate') { closeIdea(); S.gate = id; const k = 'gate' + id + !!S.recovery + !!(S.hello && S.hello.open); if (where !== k) { where = k; $('gate').innerHTML = gateView(); const f = $('gate').querySelector('input'); if (f && matchMedia('(hover:hover)').matches) f.focus(); } return; }
+  if (r === 'gate') { closeIdea(); S.gate = id; const k = ['gate', id, !!S.recovery, !!S.start, S.hello && S.hello.join, S.peek && S.peek.id, S.invite].join(); if (where !== k) { where = k; $('gate').innerHTML = gateView(); const f = $('gate').querySelector('input'); if (f && matchMedia('(hover:hover)').matches) f.focus(); } return; }
   if (!force && typing()) { dirty = true; return; } dirty = false; document.body.dataset.page = r; frame(r);
-  if (r === 'idea') openIdea(id); else closeIdea(); if (r === 'settings') loadConf();
-  const html = r === 'idea' ? ideaView(id) : PAGES[r][1](), key = r + (id || ''); const m3 = r === 'idea' ? Made.stage() : null, want3 = m3 && S.stage !== 'page' && (S.stage === '3d' || S.tab === 'model' || S.tab === 'pcb'); if (v3 && (!want3 || v3.model !== m3)) drop3d();
+  if (r === 'idea') openIdea(id); else closeIdea(); if (r === 'settings') { loadConf(); loadShare(); }
+  const html = r === 'idea' ? ideaView(id) : r === 'post' || r === 'share' ? social(r, id) : PAGES[r][1](), key = r + (id || ''); const m3 = r === 'idea' ? Made.stage() : null, want3 = m3 && S.stage !== 'page' && (S.stage === '3d' || S.tab === 'model' || S.tab === 'pcb'); if (v3 && (!want3 || v3.model !== m3)) drop3d();
   if (where !== key) { where = key; view.innerHTML = html; } else { const t = document.createElement('main'); t.innerHTML = html; t.id = 'view'; morph(view, t); }
   if (typeof Safety !== 'undefined' && Safety.on) Safety.draw(); if (r === 'idea') ownPic(id);
   const slot = $('slot3d'); if (slot && want3 && !v3) show3d(slot); else if (v3 && slot && v3.el.parentNode !== slot) slot.append(v3.el);
@@ -62,10 +64,10 @@ function drop3d() { if (v3) { if (v3.api) v3.api.stop(); v3.el.remove(); v3 = nu
 
 // The edge connector, the bell and the updates list around every page.
 function frame(r) {
-  const now = semOf(), n = unread(), cur = r === 'idea' ? 'projects' : r, L = all(), ts = day(S.me.termStart), te = day(S.me.termEnd), t = today(), cnt = { projects: L.length, shopping: shopList(building(L).map(x => x.id)).rows.length };
+  const now = semOf(), n = unread(), cur = r === 'idea' ? 'projects' : r === 'post' || r === 'share' ? 'community' : r, L = all(), ts = day(S.me.termStart), te = day(S.me.termEnd), t = today(), cnt = { projects: L.length, community: [...S.pings.values()].filter(p => p.kind === 'crew' && !p.read).length, shopping: shopList(building(L).map(x => x.id)).rows.length };
   const link = (k, short) => `<a href="#${k}"${k === cur ? ' aria-current="page"' : ''}>${ic(k)}<span>${short || PAGES[k][0]}</span>${cnt[k] ? `<em>${cnt[k]}</em>` : ''}</a>`, out = c => `<button data-act="logout" class="${c}">${ic('out')}<span>Log out</span></button>`;
-  $('menu').innerHTML = Object.keys(PAGES).map(k => link(k)).join('') + out('quiet'); const more = ['roadmap', 'built', 'kit', 'settings'];
-  $('edge').innerHTML = link('dash') + link('projects') + `<button data-act="add" class="plus">${ic('plus')}<span>Add a project</span></button>` + link('shopping') + `<button data-act="more"${more.includes(cur) ? ' aria-current="page"' : ''}>${ic('settings')}<span>More</span></button>`;
+  $('menu').innerHTML = Object.keys(PAGES).map(k => link(k)).join('') + out('quiet'); const more = ['shopping', 'roadmap', 'built', 'kit', 'settings'];
+  $('edge').innerHTML = link('dash') + link('projects') + `<button data-act="add" class="plus">${ic('plus')}<span>Add a project</span></button>` + link('community') + `<button data-act="more"${more.includes(cur) ? ' aria-current="page"' : ''}>${ic('settings')}<span>More</span></button>`;
   $('moreNav').innerHTML = more.map(k => link(k)).join('') + out('quiet');
   const days = te && ts ? Math.max(1, (te - ts) / 864e5) : 1, gone = ts ? Math.max(0, (t - ts) / 864e5) : 0, weeks = te ? Math.max(0, Math.ceil((te - t) / 6048e5)) : 0; $('who').innerHTML = `<b>${esc(S.me.name || 'Your bench')}</b><span>Semester ${now} of 8</span>${ts && te ? `${bar(gone, days)}<small>${t < ts ? `Starts in ${plural(Math.round((ts - t) / 864e5), 'day')}` : t <= te ? `${plural(weeks, 'week')} left` : 'Semester over'}</small>` : ''}`;
   $('bell').innerHTML = ic('bell') + (n ? `<em>${n}</em>` : ''); $('bell').setAttribute('aria-label', n ? plural(n, 'new update') : 'Updates');
@@ -134,12 +136,15 @@ const addFrom = (s, a, how) => submit('', `${s.title}. ${how}`, []);
 const tryIt = async (fn, k) => { if (k && busy.has(k)) return; if (k) { busy.set(k, 1); render(true); } try { return await fn(); } catch (e) { say(e.message, true); } finally { if (k) { busy.delete(k); render(true); } } };
 async function makePack(id, want, how, flow) { await tryIt(async () => { Net.merge(await Net.call('pack', { id, want, ...(how ? { how } : {}), ...(flow ? { flow } : {}), rev: Net.rev })); render(true); }); }
 const moveTo = (id, k) => { const it = S.ideas.get(id), v = verdict({ ...it, tier: null }, id), t = k === '' || k === null || +k === v.auto ? null : +k; saveIdea(id, { tier: t }); say(t === null ? `Back to auto, in ${TIERS[v.auto].name}.` : `Moved to ${TIERS[t].name}.`); render(true); };
+async function loadShare() { if (!Net.me || Net.me.owner || S.share || S.sharing) return; S.sharing = true; try { S.share = await Net.call('share'); } catch {} S.sharing = false; render(); }
+// Someone opened a link to a post before logging in: show them what it is about.
+async function taste(id) { if (S.peek && S.peek.id === id) return; try { S.peek = await Net.call('peek?id=' + encodeURIComponent(id)); where = ''; render(true); } catch {} }
 async function loadConf() { if (!Net.me || !Net.me.owner || S.conf || S.confing) return; S.confing = true; try { S.conf = await Net.call('settings'); } catch {} S.confing = false; render(); }
 
 const acts = {
   ...Made.acts, ...Proof.acts,
   add: openSheet, more(b) { if (b.closest('#edge')) { $('more').showModal(); return; } S.more = !S.more; render(true); }, paste() { if (innerWidth < 760) return openSheet(); scrollTo({ top: 0 }); $('link').focus({ preventScroll: true }); },
-  pin(b) { S.pin = +b.dataset.n; render(true); }, ping(b) { const id = b.dataset.id, p = S.pings.get(id); if (!p) return; Net.push([{ path: 'pings/' + id, op: 'update', data: { read: true } }]); shut(); go(p.idea ? 'idea-' + p.idea : p.go || 'dash'); }, readAll() { Net.push([...S.pings].filter(([, p]) => !p.read).map(([id]) => ({ path: 'pings/' + id, op: 'update', data: { read: true } }))); render(true); },
+  pin(b) { S.pin = +b.dataset.n; render(true); }, ping(b) { const id = b.dataset.id, p = S.pings.get(id); if (!p) return; Net.push([{ path: 'pings/' + id, op: 'update', data: { read: true } }]); shut(); go(p.idea ? 'idea-' + p.idea : p.post ? 'post-' + p.post : p.go || 'dash'); }, readAll() { Net.push([...S.pings].filter(([, p]) => !p.read).map(([id]) => ({ path: 'pings/' + id, op: 'update', data: { read: true } }))); render(true); },
   only(b) { S.only = b.dataset.k; render(true); }, tier(b) { moveTo(openId, b.dataset.k); }, flip() { S.stage = S.stage === '3d' ? '' : '3d'; render(true); }, tinker() { acts.tab({ dataset: { tab: 'tinker' } }); requestAnimationFrame(() => requestAnimationFrame(() => { const t = view.querySelector('.tabs'); if (t) t.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' }); })); }, tab(b) { S.tab = b.dataset.tab; if (S.tab === 'tinker') loadVers(); if (S.stage === 'page') S.stage = ''; render(true); requestAnimationFrame(() => requestAnimationFrame(() => { const t = view.querySelector('.tabs'); if (t && t.getBoundingClientRect().top < 70) t.scrollIntoView({ block: 'start' }); const on = t && t.querySelector('[aria-selected=true]'); if (on) t.scrollTo({ left: on.offsetLeft - 40 }); })); },
   start() { const it = S.ideas.get(openId); saveIdea(openId, { status: 'building', touched: Date.now() }); if (!it.packed && missing().length && !working(it)) { makePack(openId, missing(), '', true); say('On your bench. The plan is being made and checked.', false, 'busy'); } else say('On your bench. Tick off parts, wires and steps as you go.'); render(true); }, pause() { saveIdea(openId, { status: 'idea' }); render(true); }, finish() { S.finishing = !S.finishing; render(true); setTimeout(() => $('finishForm') && $('finishForm').scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' }), 60); },
   learnt(b) { saveMe({ known: [...new Set([...arr(S.me.known), b.dataset.t])] }); lookForAlerts(); say('Good. Every project is sorted again with that in mind.'); render(true); }, know(b) { const t = b.dataset.t.toLowerCase(), l = arr(S.me.known).map(x => x.toLowerCase()); if (l.includes(t)) saveMe({ known: l.filter(x => x !== t) }); else if (known().has(t)) return say('That one comes from a project you built.'); else saveMe({ known: [...l, t] }); lookForAlerts(); render(true); },
@@ -159,10 +164,12 @@ const acts = {
   tkRemind() { copy(Tinker.reminder(S.ideas.get(openId).a.title)); }, tkAgain() { copy(S.tk.ask); }, tkRead() { readBack(S.tk.paste); }, tkNo() { S.tk.got = null; S.tk.open = new Set(); render(true); toTabs(); },
   tkYes() { const id = openId, inc = S.tk.got; tryIt(async () => { const r = await Net.call('version', { id, inc, rev: Net.rev }); packKey = ''; Net.merge(r); if (openId !== id) return; S.tk = { ...TK0(), vers: r.vers }; drop3d(); say(`Version ${r.vers.cur} is in use. You can go back whenever you like.`); toTabs(); if (inc.project && inc.project.parts && !window.DRAFT) acts.shop(); }, 'tk'); },
   tkBack(b) { const id = openId; tryIt(async () => { const r = await Net.call('version', { id, use: +b.dataset.v, rev: Net.rev }); packKey = ''; Net.merge(r); if (openId !== id) return; S.tk.vers = r.vers; drop3d(); say(`Back on version ${r.vers.cur}.`); }, 'tk'); }, async tkSample() { S.tk.paste = await (await fetch('sample.txt')).text(); render(true); say('This is what an AI could send back. Press See what changes.'); },
+  join(b) { const k = b.dataset.k; tryIt(async () => { S.conf = await Net.call('settings', { join: k }); say({ open: 'Anyone can make an account now.', invite: 'Only people with your link can make an account now.', closed: 'Nobody new can make an account now.' }[k]); render(true); }); }, joinCopy() { copy(inviteLink(S.conf.invite)); }, joinNew() { tryIt(async () => { S.conf = await Net.call('settings', { newInvite: true }); say('New link made. The old one stopped working.'); render(true); }); },
+  crPeople0() { tryIt(async () => { await part('community'); acts.crPeople(); }); },
   look(b) { Look.set(b.dataset.k); looks(); render(true); }, closing() { S.closing = !S.closing; render(true); }, async install() { const p = S.install; if (!p) return; p.prompt(); await p.userChoice; S.install = null; render(true); },
   async logout() { if (Net.waiting && !confirm('Some changes have not gone up yet. Log out anyway?')) return; try { await Net.call('logout', {}); } catch { return say('Connect to the internet to log out.', true); } await leave(); }
 };
-async function leave() { await Net.wipe(); packs.clear(); tickQ = {}; keepTicks(); if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage('forget'); S.ideas.clear(); S.built.clear(); S.pings.clear(); S.me = { ...ME0 }; S.box = {}; S.conf = null; S.next = ''; where = ''; go('login'); }
+async function leave() { await Net.wipe(); packs.clear(); tickQ = {}; keepTicks(); if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage('forget'); S.ideas.clear(); S.built.clear(); S.pings.clear(); S.me = { ...ME0 }; S.box = {}; S.conf = S.share = S.people = S.newCode = S.peek = S.start = null; if (typeof Crew !== 'undefined') Crew.forget(); S.next = ''; where = ''; go('login'); }
 $('app').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && acts[b.dataset.act]) acts[b.dataset.act](b); }); $('more').addEventListener('click', e => { const b = e.target.closest('[data-act]'); $('more').close(); if (b && acts[b.dataset.act]) acts[b.dataset.act](b); });
 view.addEventListener('keydown', e => { const p = e.target.closest && e.target.closest('g.pin'); if (p && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); acts.pin(p); } });
 $('bell').onclick = () => { const p = $('pop'); p.hidden = !p.hidden; $('bell').setAttribute('aria-expanded', !p.hidden); };
@@ -171,7 +178,8 @@ document.addEventListener('click', e => { if (!$('pop').hidden && !e.target.clos
 view.addEventListener('input', e => { const t = e.target; if (t.id === 'q') { S.q = t.value; $('board').innerHTML = board(); } if (t.id === 'ask') drafts.ask = t.value; if (t.id === 'cap2') S.cap2 = t.value; if (t.id === 'tkWant') S.tk.want = t.value; if (t.id === 'tkPaste') { S.tk.paste = t.value; S.tk.err = ''; } }); view.addEventListener('toggle', e => { const k = e.target.dataset && e.target.dataset.df; if (k) S.tk.open[e.target.open ? 'add' : 'delete'](k); }, true);
 view.addEventListener('change', e => {
   const t = e.target, d = t.dataset;
-  if (d.me) { saveMe({ [d.me]: /date|text/.test(t.type) ? t.value.trim() : num(t.value, ME0[d.me]) }); S.pin = 0; lookForAlerts(); render(d.me === 'semester'); }
+  if (d.me) { saveMe({ [d.me]: /date|text/.test(t.type) || d.me === 'branch' ? t.value.trim() : num(t.value, ME0[d.me]) }); S.pin = 0; lookForAlerts(); render(/semester|branch/.test(d.me)); }
+  if (d.ct !== undefined) { saveMe({ contact: { k: $('ctK').value, v: $('ctV').value.trim() } }); render(true); }
   if (d.skill) { const s = { ...S.me.skills }; if (t.value === '') delete s[d.skill]; else s[d.skill] = +t.value; saveMe({ skills: s }); render(true); }
   if (d.idea) { saveIdea(openId, { [d.idea]: d.idea === 'spent' ? num(t.value) : t.value }); if (d.idea === 'deadline') render(true); }
   if (d.tier !== undefined) moveTo(d.tier, t.value); if (t.id === 'area') { S.area = t.value; render(true); }
@@ -181,7 +189,6 @@ view.addEventListener('change', e => {
   if (t.id === 'page3' && t.files[0]) { const f = t.files[0], id = openId; if (f.size > 4e6) say('That page is over 4 MB. Ask the tool for a smaller one without pictures inside.', true); else tryIt(async () => { const html = await f.text(); if (!/<(html|script|canvas|body)/i.test(html)) return say('That file is not a web page. Look for one that ends in .html.', true); Net.merge(await Net.call('page', { id, html, rev: Net.rev })); if (openId === id) S.stage = 'page'; say('Added. It shows in the big frame above.'); }, 'up3'); t.value = ''; }
   if (t.id === 'tkMe') { S.tk.me = t.checked; render(true); } if (t.id === 'tkFile' && t.files[0]) { const f = t.files[0]; t.value = ''; if (f.size > 2e6) say('That file is too big to be a project. It should be under 2 MB.', true); else f.text().then(readBack); }
   if (t.id === 'autoPlan') { saveMe({ auto: t.checked }); say(t.checked ? 'New projects get their full plan straight away.' : 'New projects are only read and sorted. Press Prepare the build when you want the plan.'); }
-  if (t.id === 'openUp') tryIt(async () => { S.conf = await Net.call('settings', { open: t.checked }); say(t.checked ? 'Other people can sign up now.' : 'Sign-ups are closed.'); });
 });
 view.addEventListener('focusout', () => setTimeout(() => { if (dirty && !typing()) render(); }, 60));
 // Drag a card to another group.
@@ -200,7 +207,7 @@ view.addEventListener('submit', async e => {
   if (id === 'askForm') { const q = val('ask'), iid = openId; if (!q || busy.has('ask')) return; S.chat = [...S.chat, { role: 'user', content: q }]; drafts.ask = ''; $('ask').value = ''; busy.set('ask', 1); render(true); let text = ''; try { const r = await fetch('/api/ask', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: iid, q }) }); if (!r.ok) throw new Error(((await r.json().catch(() => null)) || {}).error || 'That did not work. Try again.'); const rd = r.body.getReader(), dec = new TextDecoder(); for (;;) { const { done, value } = await rd.read(); if (done) break; text += dec.decode(value, { stream: true }); if (text.includes('\u0000')) throw new Error(text.split('\u0000')[1]); if (openId === iid && $('ans')) $('ans').textContent = text; } if (openId === iid) S.chat = [...S.chat, { role: 'assistant', content: text }]; const c = packs.get(iid); packs.set(iid, { pack: c ? c.pack : S.pack, chat: S.chat }); if (!S.ideas.get(iid).talked) saveIdea(iid, { talked: true }); } catch (x) { if (openId === iid) { S.chat = S.chat.slice(0, -1); drafts.ask = q; if ($('ask')) $('ask').value = q; } say(x.message === 'Failed to fetch' ? 'You are offline.' : x.message, true); } busy.delete('ask'); render(true); }
   if (id === 'pwForm') tryIt(async () => { await Net.call('password', { old: $('pwOld').value, password: $('pwNew').value }); f.reset(); say('Password changed. Other devices are logged out.'); });
   if (id === 'closeForm') tryIt(async () => { await Net.call('close', { password: $('clPw').value }); S.closing = false; await leave(); say('Your account is deleted.'); });
-  if (f.classList.contains('key')) { const i = f.querySelector('input'), b = f.querySelector('button'); b.disabled = true; await tryIt(async () => { S.conf = await Net.call('settings', { [f.dataset.key]: i ? i.value.trim() : '' }); say(i ? 'Key saved. It is stored locked on the server.' : 'Key removed.'); }); b.disabled = false; where = ''; render(true); }
+  if (f.classList.contains('key')) { const i = f.querySelector('input'), b = f.querySelector('button'); b.disabled = true; await tryIt(async () => { const v = i ? i.value.trim() : ''; if (f.dataset.key === 'mine') S.share = await Net.call('share', { key: v }); else S.conf = await Net.call('settings', { [f.dataset.key]: v }); say(i ? 'Key saved. It is stored locked on the server.' : 'Key removed.'); }); b.disabled = false; where = ''; render(true); }
 });
 // The paste bar: one tap pastes and saves when the box is empty.
 const goText = () => { $('go').textContent = $('link').value.trim() ? 'Check it' : 'Paste'; };
@@ -212,13 +219,14 @@ $('shX').onclick = () => $('sheet').close(); $('moreBtn').innerHTML = ic('pic');
 addEventListener('hashchange', () => { shut(); if ($('more').open) $('more').close(); S.sure = null; const [r, id] = route(); if (r !== 'idea' || id !== openId) S.tab = 'overview'; scrollTo(0, 0); render(true); });
 
 // ---------- logging in ----------
-$('gate').addEventListener('click', e => { const b = e.target.closest('[data-gate]'); if (!b) return; if (b.dataset.gate === 'copyrec') return copy(S.recovery); S.recovery = ''; S.code = ''; inside(); });
+$('gate').addEventListener('click', e => { const b = e.target.closest('[data-gate]'); if (!b) return; if (b.dataset.gate === 'copyrec') return copy(S.recovery); if (b.dataset.gate === 'kept' && S.isNew) { S.recovery = ''; S.isNew = false; S.start = {}; where = ''; scrollTo(0, 0); return render(true); } S.recovery = S.code = S.invite = ''; S.start = null; inside(); });
 $('gate').addEventListener('submit', async e => {
-  e.preventDefault(); const f = e.target, b = f.querySelector('.dark'), was = b.textContent; if (b.disabled) return; b.disabled = true; b.textContent = 'One moment'; $('lerr').textContent = '';
-  try { const v = f.id === 'gLogin' ? await Net.call('login', { email: val('gMail'), password: $('gPw').value }) : f.id === 'gForgot' ? await Net.call('recover', { email: val('gMail'), recovery: val('gCode'), password: $('gPw').value }) : await Net.call('signup', { name: val('gName'), email: val('gMail'), password: $('gPw').value, code: S.code || '' }); await Net.enter(v.me); if (v.recovery) { S.recovery = v.recovery; where = ''; render(true); } else inside(); }
+  e.preventDefault(); const f = e.target, b = f.querySelector('.dark'), was = b.textContent; if (b.disabled) return;
+  if (f.id === 'gStart') { saveMe({ branch: val('stB'), semester: num(val('stS'), 2), college: val('stC'), hoursTerm: num(val('stH'), 5), budget: num(val('stM'), 1500), known: [...f.querySelectorAll('[name=stK]:checked')].map(x => x.value) }); S.start = null; S.code = S.invite = ''; return inside(); } b.disabled = true; b.textContent = 'One moment'; $('lerr').textContent = '';
+  try { const v = f.id === 'gLogin' ? await Net.call('login', { email: val('gMail'), password: $('gPw').value }) : f.id === 'gForgot' ? await Net.call('recover', { email: val('gMail'), recovery: val('gCode'), password: $('gPw').value }) : await Net.call('signup', { name: val('gName'), email: val('gMail'), password: $('gPw').value, code: S.code || '', invite: S.invite || '', age: !!($('gAge') && $('gAge').checked) }); await Net.enter(v.me); if (v.recovery) { S.recovery = v.recovery; S.isNew = f.id === 'gSignup'; where = ''; render(true); } else inside(); }
   catch (x) { $('lerr').textContent = x.message; b.disabled = false; b.textContent = was; }
 });
-function inside() { const n = S.next || '#dash'; S.next = ''; where = ''; history.replaceState(null, '', /^#(login|signup|forgot|setup)/.test(n) ? '#dash' : n); scrollTo(0, 0); render(true); lookForAlerts(); shared(); }
+function inside() { const n = S.next || '#dash'; S.next = ''; where = ''; history.replaceState(null, '', /^#(login|signup|forgot|setup|join)/.test(n) ? '#dash' : n); scrollTo(0, 0); render(true); lookForAlerts(); shared(); }
 // Something sent here from the phone's Share list.
 function shared() { let q = ''; try { q = sessionStorage.getItem('share') || ''; } catch {} if (!q || !Net.me) return; try { sessionStorage.removeItem('share'); } catch {} say('Saving it.', false, 'busy'); submit(q, '', []); }
 
@@ -228,14 +236,18 @@ async function pictures() {
   const v = await Net.call('thumbs', {}).catch(() => null); if (v && v.ids.length) for (const s of [15, 15, 20, 25, 30, 40, 60]) { await new Promise(r => setTimeout(r, s * 1000)); await Net.pull(true); if (!v.ids.some(i => { const x = S.ideas.get(i) || S.built.get(i); return x && !x.thumb && !num(x.thumbTry); })) break; }
 }
 
+// A plan the server was stopped in the middle of carries on by itself the next time the app is opened.
+async function carryOn() { if (!Net.me || !Net.fresh || !navigator.onLine) return; for (const [id, i] of [...S.ideas]) if (i.work && !working(i)) try { Net.merge(await Net.call('resume', { id, rev: Net.rev })); render(); } catch {} }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(carryOn, 2500); });
+
 // ---------- start ----------
 (async () => {
   document.querySelectorAll('.logo').forEach(a => a.insertAdjacentHTML('afterbegin', bot('happy')));
   const q = new URLSearchParams(location.search); if (q.has('url') || q.has('text') || q.has('title')) { const t = [q.get('url'), q.get('text'), q.get('title')].filter(Boolean).join('\n'), u = links(t); try { sessionStorage.setItem('share', (u.length ? u : [t]).join(' ')); } catch {} history.replaceState(null, '', '/#dash'); }
   Net.on(() => { lookForAlerts(); render(); }, () => { S.next = location.hash; where = ''; render(true); }, (tmp, v) => { if (v.dup) say('One of the links you saved offline was already here.'); });
   const kept = await Net.wake(); if (kept && !location.hash) history.replaceState(null, '', '#dash'); if (kept || !location.hash || location.hash === '#home') { booted = true; render(true); if (kept) shared(); }
-  try { S.hello = await Net.call('hello'); if (S.hello.me) { await Net.enter(S.hello.me); if (!location.hash) history.replaceState(null, '', '#dash'); } else if (Net.me) await Net.wipe(); } catch { S.hello = S.hello || { open: false }; }
-  const first = !booted; booted = true; render(true); if (Net.me && Net.fresh) lookForAlerts(); if (first || !kept) shared(); sendTicks(); pictures();
+  try { S.hello = await Net.call('hello'); if (S.hello.me) { await Net.enter(S.hello.me); if (!location.hash) history.replaceState(null, '', '#dash'); } else if (Net.me) await Net.wipe(); } catch { S.hello = S.hello || {}; }
+  const first = !booted; booted = true; render(true); if (Net.me && Net.fresh) lookForAlerts(); if (first || !kept) shared(); sendTicks(); pictures(); carryOn();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 })();
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); S.install = e; if (route()[0] === 'settings') render(); });

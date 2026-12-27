@@ -45,5 +45,10 @@ void loop() {
 }`)}</pre>`],
   steps: ['Steps you can tick off', 'One part working at a time, with what to check.', () => `<ol class="steps">${[['Blink the board on its own', 'done'], ['Get a face on the screen', 'done'], ['Make the head turn', 'now'], ['Wake it with a touch', '']].map(([t, c], i) => `<li class="${c}"><span class="node">${i + 1}</span><div class="card"><h3>${t}</h3>${c === 'now' ? '<p><b>It worked if</b> the servo sweeps left and right without the board restarting.</p>' : ''}</div></li>`).join('')}</ol>`]
 };
+// A made-up post on the front page, drawn with the same pieces the community uses.
+function demoPost() {
+  const face = (g, m) => `<span class="av g${g}">${bot(m)}</span>`, row = (n, who, seat) => `<li><span><b>${n}</b><small>${who}</small></span><span class="seats">${seat}</span></li>`;
+  return `<div class="card dpost"><div class="dph">${bot('happy')}</div><h3>Desk robot</h3><p class="soft">For the March tech fest. I have the parts and the wiring, and I need two more people.</p><ul class="places">${row('Circuit and wiring', 'You', face(0, 'open'))}${row('Code', 'Meera, semester 4', face(1, 'happy'))}${row('3D design and mechanics', 'One place left', '<i></i>')}</ul></div>`;
+}
 function demo(k) { $('picks').innerHTML = Object.entries(DEMO).map(([i, d]) => `<button role="tab" data-demo="${i}" aria-selected="${i === k}"><b>${d[0]}</b><span>${d[1]}</span></button>`).join(''); $('out').innerHTML = DEMO[k][2](); }
 $('home').addEventListener('click', e => { const d = e.target.closest('[data-demo]'), j = e.target.closest('[data-jump]'); if (d) { demo(d.dataset.demo); $('picks').querySelector('[aria-selected=true]').focus({ preventScroll: true }); } if (j) { e.preventDefault(); $(j.dataset.jump).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); } });

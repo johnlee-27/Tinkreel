@@ -33,6 +33,17 @@ async function grab(u, max, ms = 60000) {
 export const getImage = async u => { const g = await grab(u, 1_500_000, 20000).catch(() => null); return g && /^image\//.test(g.type) && !g.cut ? g : null; };
 export const getVideo = async u => { const g = await grab(u, MAX_VIDEO).catch(() => null); return g && /^video\//.test(g.type) ? g : null; };
 
+// An address somebody typed is only opened when it is a public one, and so is every address it sends us on to.
+const inside = ip => /^(0|10|127|169\.254|192\.168|172\.(1[6-9]|2\d|3[01])|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\./.test(ip) || /^(::1?$|f[cd]|fe80|::ffff:)/i.test(ip);
+async function walk(url) {
+  for (let hop = 0; hop < 5; hop++) {
+    const u = new URL(url); if (u.protocol !== 'https:' && u.protocol !== 'http:' || isIP(u.hostname.replace(/[[\]]/g, '')) || !u.hostname.includes('.') || u.port) return null;
+    if ((await lookup(u.hostname, { all: true }).catch(() => [{ address: '127.0.0.1' }])).some(a => inside(a.address))) return null;
+    const r = await timed(url, { redirect: 'manual' }).catch(() => null); if (!r) return null;
+    if (r.status >= 300 && r.status < 400 && r.headers.get('location')) { url = new URL(r.headers.get('location'), url).href; continue; } return r.ok ? { r, u } : null;
+  }
+  return null;
+}
 // ---------- Instagram ----------
 export function igEmbed(h) {
   const t = h.replace(/\\\\\\\//g, '/').replace(/\\\//g, '/').replace(/\\\\"/g, '\u0001').replace(/\\"/g, '"').replace(/\\\\/g, '\\');
@@ -45,7 +56,7 @@ export function igEmbed(h) {
   return { text, by: by ? by[1] : '', video: str('video_url'), secs: dur ? Math.round(+dur[1]) : 0, images: [...new Set([img ? un(img[1]) : '', ...pics].filter(Boolean))].slice(0, 6) };
 }
 async function instagram(p, keys) {
-  if (!p.code) { const r = await timed(p.url).catch(() => null); if (r) p.code = (place(r.url) || {}).code || ''; if (!p.code) return null; }
+  if (!p.code) { const o = await walk(p.url).catch(() => null); if (o) p.code = (place(o.u.href) || {}).code || ''; if (!p.code) return null; }
   let best = null;
   for (const path of [`reel/${p.code}/embed/captioned/`, `p/${p.code}/embed/captioned/`, `reel/${p.code}/embed/`]) {
     const r = await timed(`https://www.instagram.com/${path}`).catch(() => null); if (!r || !r.ok) continue;
@@ -67,7 +78,7 @@ export function liPage(h) {
   return { text: text || meta(h, 'og:description'), by: (meta(h, 'og:title').match(/\|\s*([^|]+?) posted/) || [])[1] || '', video, secs, images: [meta(h, 'og:image')].filter(Boolean) };
 }
 async function linkedin(p) {
-  for (const u of [p.url, p.code && `https://www.linkedin.com/embed/feed/update/urn:li:activity:${p.code}`].filter(Boolean)) { const r = await timed(u).catch(() => null); if (!r || !r.ok) continue; const g = liPage(await r.text()); if (g.text || g.video) return g; }
+  for (const u of [p.url, p.code && `https://www.linkedin.com/embed/feed/update/urn:li:activity:${p.code}`].filter(Boolean)) { const o = await walk(u).catch(() => null); if (!o) continue; const g = liPage(await o.r.text()); if (g.text || g.video) return g; }
   return null;
 }
 async function youtube(p) {
@@ -75,19 +86,10 @@ async function youtube(p) {
   return d && { text: d.title, by: d.author_name, video: '', youtube: 'https://www.youtube.com/watch?v=' + p.code, secs: 0, images: [`https://i.ytimg.com/vi/${p.code}/hqdefault.jpg`] };
 }
 // ---------- any other page ----------
-const inside = ip => /^(0|10|127|169\.254|192\.168|172\.(1[6-9]|2\d|3[01])|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\./.test(ip) || /^(::1?$|f[cd]|fe80|::ffff:)/i.test(ip);
 async function page(p) {
-  let url = p.url;
-  for (let hop = 0; hop < 4; hop++) {
-    const u = new URL(url); if (u.protocol !== 'https:' && u.protocol !== 'http:' || isIP(u.hostname.replace(/[[\]]/g, '')) || !u.hostname.includes('.') || u.port) return null;
-    if ((await lookup(u.hostname, { all: true }).catch(() => [{ address: '127.0.0.1' }])).some(a => inside(a.address))) return null;
-    const r = await timed(url, { redirect: 'manual' }).catch(() => null); if (!r) return null;
-    if (r.status >= 300 && r.status < 400 && r.headers.get('location')) { url = new URL(r.headers.get('location'), url).href; continue; }
-    if (!r.ok || !/html|text/.test(r.headers.get('content-type') || '')) return null;
-    const h = (await r.text()).slice(0, 600000), body = strip(h.replace(/<(script|style|nav|header|footer|svg)[\s\S]*?<\/\1>/gi, ' ')).replace(/\s*\n\s*/g, '\n').slice(0, 9000);
-    return { text: [meta(h, 'og:title') || strip((h.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1]), meta(h, 'og:description') || meta(h, 'description'), body].filter(Boolean).join('\n\n'), by: u.hostname, video: '', secs: 0, images: [] };
-  }
-  return null;
+  const o = await walk(p.url); if (!o || !/html|text/.test(o.r.headers.get('content-type') || '')) return null; const { r, u } = o;
+  const h = (await r.text()).slice(0, 600000), body = strip(h.replace(/<(script|style|nav|header|footer|svg)[\s\S]*?<\/\1>/gi, ' ')).replace(/\s*\n\s*/g, '\n').slice(0, 9000);
+  return { text: [meta(h, 'og:title') || strip((h.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1]), meta(h, 'og:description') || meta(h, 'description'), body].filter(Boolean).join('\n\n'), by: u.hostname, video: '', secs: 0, images: [] };
 }
 export async function openPost(raw, keys = {}) {
   const p = place(raw); if (!p) return null;

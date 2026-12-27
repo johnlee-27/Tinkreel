@@ -38,7 +38,7 @@ export async function read(uid, id, site, plan) {
   const stage = t => patchIdea(uid, id, { work: { k: 'read', stage: t, at: Date.now() } });
   const need = why => patchIdea(uid, id, { state: 'need', why, work: null });
   try {
-    await stage(it.url ? 'Opening the post' : 'Reading what you added'); const k = await keys();
+    await stage(it.url ? 'Opening the post' : 'Reading what you added'); const k = await keys(uid);
     const up = []; for (let i = 0; i < num(it.up); i++) { const f = await files().getWithMetadata(`up/${uid}/${id}/${i}`, { type: 'arrayBuffer' }); if (f) up.push({ type: f.metadata.type, buf: Buffer.from(f.data) }); }
     const post = it.url ? await openPost(it.url, k).catch(e => { console.log('open', e.message); return null; }) : null; let video = up.find(f => /^video\//.test(f.type)) || null; const shots = up.filter(f => /^image\//.test(f.type));
     if (!video && post && post.video) { await stage('Fetching the video'); video = await getVideo(post.video); }
@@ -62,7 +62,7 @@ export async function read(uid, id, site, plan) {
 export async function thumb(uid, id, again) {
   const docs = (await readJSON('state/' + uid) || EMPTY).docs, own = docs['projects/' + id]?.d; if (own) return ownThumb(uid, id, own, again); const it = docs['ideas/' + id]?.d; if (!it || !it.a || (it.thumb && !again)) return 'kept'; let out = null;
   try {
-    const k = await keys(), up = []; for (let i = 0; i < num(it.up); i++) { const f = await files().getWithMetadata(`up/${uid}/${id}/${i}`, { type: 'arrayBuffer' }); if (f) up.push({ type: f.metadata.type, buf: Buffer.from(f.data) }); }
+    const k = await keys(uid), up = []; for (let i = 0; i < num(it.up); i++) { const f = await files().getWithMetadata(`up/${uid}/${id}/${i}`, { type: 'arrayBuffer' }); if (f) up.push({ type: f.metadata.type, buf: Buffer.from(f.data) }); }
     const post = it.url ? await openPost(it.url, k).catch(() => null) : null, pics = up.filter(f => /^image\//.test(f.type)); let video = up.find(f => /^video\//.test(f.type)) || null; if (!video && post && post.video) video = await getVideo(post.video);
     if (post && !video) for (const u of post.images.slice(0, 5)) { const g = await getImage(u); if (g) pics.push(g); }
     if (!pics.length && !video) { const c = await files().getWithMetadata(`pic/${uid}/${id}`, { type: 'arrayBuffer' }); if (c) pics.push({ type: c.metadata.type, buf: Buffer.from(c.data) }); }

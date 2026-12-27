@@ -9,11 +9,12 @@ const Safety = (() => {
     const row = (t, ids, fine, need) => { const F = all.filter(f => ids.includes(f.id)), s = F.filter(f => f.lvl === 'stop'), one = (s[0] || F[0]); return F.length ? { s: s.length ? 'bad' : 'warn', t, d: `${one.t}.${F.length > 1 ? ` And ${F.length - 1} more.` : ''}` } : need && !w ? { s: '', t, d: 'Checked once the build is prepared.' } : { s: 'ok', t, d: fine }; };
     const gap = r.M && !r.M.ok, code = r.code.length;
     return [row('Battery and charging', ['charger'], is(T, 'cell', 'holder', 'charger').length ? 'The charger fits the battery.' : 'No rechargeable battery in this project.'),
-      row('Enough power', ['budget', 'nopower', 'board'], rail ? `The busiest supply gives ${amp(rail.use)} of its ${amp(rail.max)}.` : 'Every part has power and ground.', true),
+      row('Enough power', ['budget', 'nopower', 'board', 'cap'], rail ? `The busiest supply gives ${amp(rail.use)} of its ${amp(rail.max)}.` : 'Every part has power and ground.', true),
       row('Right voltage on every pin', ['over', 'under', 'level', 'uart'], 'No pin gets more than it can take.', true),
       row('No short circuits', ['short', 'ground', 'twice', 'ghost', 'unwired', 'loose'], 'Power never meets ground, and all grounds join.', true),
+      row('Everything the right way round', ['flip'], 'Batteries, LEDs and capacitors are drawn with plus to plus.', true),
       row('Motors, relays and lights', ['direct', 'driver', 'flyback', 'base', 'gate', 'led'], is(T, 'dc', 'motor', 'servo', 'stepper', 'bldc', 'relay', 'pump', 'solenoid').length || T.some(x => /motor|servo|pump|relay/i.test(x.n)) ? w ? 'Each one has its driver, and nothing big hangs on a pin.' : 'The list has something to drive them.' : 'No motor or relay in this project.', false),
-      row('Board pins', ['pin', 'boot', 'button', 'i2c'], 'Every wire is on a pin that can do its job.', true),
+      row('Board pins', ['pin', 'boot', 'button', 'i2c', 'spi', 'pull'], 'Every wire is on a pin that can do its job.', true),
       row('Mains power', ['mains'], 'None. Everything is low voltage.'),
       !w ? { s: '', t: 'Parts, wiring and code agree', d: 'Checked once the build is prepared.' } : gap || code ? { s: 'warn', t: 'Parts, wiring and code agree', d: code ? r.code[0].t + '.' : 'The parts list and the wiring differ.' } : { s: 'ok', t: 'Parts, wiring and code agree', d: 'Same parts, same pins.' }];
   }

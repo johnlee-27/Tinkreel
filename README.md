@@ -27,6 +27,12 @@ Tinkreel compares each project with your semester, the skills you have, your fre
 
 Every new project is made, then gone over again like a strict engineer would: power, voltages, pins, batteries, code and steps. What is wrong gets fixed, and the fix is checked once more. You can run a safety check yourself at any time. It ends with a short list to do by hand before the first power-on.
 
+## Find people to build it with
+
+Post a project and say who you need: someone for the code, the case or the report. People ask to join, and you choose. The team then gets one place for contacts, jobs and messages. You can also copy a plan someone else finished, with its wiring, code and steps.
+
+Everyone has a private bench. Emails are never shown, and a contact only goes to people in the same team. The owner decides who can sign up: anyone, people with a link, or nobody new.
+
 ## Get your own circuit board
 
 Every wiring diagram becomes a real two-layer board. You see it from both sides and in 3D.
@@ -75,7 +81,7 @@ You need Node 22 or newer.
 
 ```bash
 npm install
-npm test            # boards, KiCad projects, print files and Tinker
+npm test            # circuits, accounts and teams, boards, print files and Tinker
 bash test/live.sh   # the whole site with sample projects, at localhost:8787
 ```
 
@@ -93,7 +99,9 @@ The app is plain HTML, CSS and JavaScript with no build step. Netlify Functions 
 | `public/js/pcb.js`, `kicad.js` | Lay out the circuit board and write the KiCad project |
 | `public/js/cad.js` | Cuts the printable parts and the case |
 | `public/js/tinker.js` | Exports a project and reads a changed one back |
+| `public/js/community.js` | Posts, teams, jobs and messages |
 | `netlify/functions/` | `api` answers the app, `work` does the slow jobs, `clip` hands the AI one video at a time |
+| `netlify/lib/crew.mjs` | The rules of the community: who can do what, and who sees what |
 | `netlify/lib/` | Reads posts, asks the AI, checks prices, and stores everything in Netlify Blobs |
 | `test/` | Every check, with a few sample projects. `npm run test:all` also clicks through every page, and needs Google Chrome, Python and `pip install playwright` |
 | `tools/` | Release script, draft builder, and the scripts that draw the robot, the icons and these pictures |
@@ -108,7 +116,7 @@ The app is plain HTML, CSS and JavaScript with no build step. Netlify Functions 
 2. Run `npm install`, then `npx netlify deploy --prod`.
 3. Open `https://your-site/#setup-YOURCODE` and make the owner account. The code stops working after that.
 
-The AI runs through Netlify's AI Gateway, capped at $0.85 a month. Set `AI_MONTH_USD` to change the cap, or add a Gemini key under Settings to stop using it.
+The AI runs through Netlify's AI Gateway, capped at $0.85 a month. Set `AI_MONTH_USD` to change the cap, or add a Gemini key under Settings to stop using it. Everyone except the owner gets a small share of the included AI each month, and can add a key of their own.
 
 </details>
 

@@ -10,7 +10,19 @@ export const MONTH_USD = +(process.env.AI_MONTH_USD || .85); // the included AI 
 const month = () => new Date().toISOString().slice(0, 7);
 export const usage = () => readJSON('usage/' + month()).then(u => u || { usd: 0, calls: 0, by: {} });
 export const conf = () => readJSON('app/config').then(c => c || {});
-export async function keys() { const c = await conf(), get = async (e, k) => process.env[e] || (c[k] ? await unseal(c[k]).catch(() => '') : ''); return { gemini: await get('RTB_GEMINI_KEY', 'gemini'), apify: await get('APIFY_TOKEN', 'apify') }; }
+// The included AI is small, so everyone except the owner gets a share of it: enough for about one full plan a month
+// each, and never more than half of it all together. A person's own free key has no such limit.
+export const SHARE = { each: .13, all: .5, plan: .08, slack: .08 };
+export async function leftFor(s) {
+  const mine = await readJSON('key/' + s.uid), c = await conf(), site = !!(c.gemini || process.env.RTB_GEMINI_KEY); if (mine && mine.gemini) return { own: true, usd: 9, raw: 9, pct: 100, plans: true }; if (site) return { own: false, usd: 9, raw: 9, pct: 100, plans: true };
+  const u = await usage(), by = u.by || {}, all = Math.max(0, MONTH_USD - (u.usd || 0)); if (s.own || s.uid === c.owner) return { own: false, usd: all, raw: all, pct: Math.round(all / MONTH_USD * 100), plans: all > SHARE.plan };
+  const others = Object.entries(by).reduce((n, [k, v]) => n + (k === c.owner ? 0 : v.usd), 0), raw = Math.min(all, SHARE.each - (by[s.uid]?.usd || 0), MONTH_USD * SHARE.all - others), usd = Math.max(0, raw); return { own: false, usd, raw: all ? raw : -9, pct: Math.round(usd / SHARE.each * 100), plans: usd > SHARE.plan };
+}
+const spent = () => oops(402, 'Your share of the free AI is used up this month. Add your own free Gemini key in Settings to carry on now. It takes two minutes.', 'spent');
+// Asked before something new is started. A plan that has already begun may go a little over, so nobody is left with half of one.
+export async function hasShare(s) { if ((await leftFor(s)).usd <= 0) throw spent(); }
+async function mayUse(uid) { const k = await keys(uid); if (k.gemini) return k.gemini; const l = await leftFor({ uid }), c = await conf(); if (l.raw <= (uid === c.owner ? 0 : -SHARE.slack)) throw spent(); return ''; }
+export async function keys(uid) { const c = await conf(), get = async (e, k) => process.env[e] || (c[k] ? await unseal(c[k]).catch(() => '') : ''); const mine = uid && await readJSON('key/' + uid), own = mine && mine.gemini ? await unseal(mine.gemini).catch(() => '') : ''; return { gemini: own || await get('RTB_GEMINI_KEY', 'gemini'), apify: await get('APIFY_TOKEN', 'apify') }; }
 
 let fake = null; export const useFakeAI = f => { fake = f; };
 function client(key, apiVersion) {
@@ -30,7 +42,7 @@ export function parse(t) {
 const wait = ms => new Promise(r => setTimeout(r, ms));
 export async function ask({ uid, prompt, media = [], json = true, light = false, think = 'LOW', max = 16000, onText }) {
   if (fake) return fake({ prompt, media, json, onText });
-  const k = (await keys()).gemini; if (!k && (await usage()).usd >= MONTH_USD) throw oops(402, 'This month\'s included AI is used up. Add a free Gemini key in Settings to carry on now.', 'spent');
+  const k = await mayUse(uid);
   const contents = [{ role: 'user', parts: [...media, { text: prompt }] }], notes = []; let last, sent = false, tries = 0;
   for (const model of light ? LIGHT : BEST(!!k)) for (let w = way, again = 0; w < WAYS.length && tries < 9;) {
     const W = WAYS[w], config = { maxOutputTokens: max, temperature: json ? .4 : .5, ...(json && W.mime ? { responseMimeType: 'application/json' } : {}), ...(think && W.think ? { thinkingConfig: { thinkingLevel: think } } : {}) }; tries++;
@@ -51,8 +63,7 @@ export async function ask({ uid, prompt, media = [], json = true, light = false,
 }
 // Makes a picture. Used only for a project that the post never really shows.
 export async function draw({ uid, prompt, ref }) {
-  if (fake) return fake({ prompt, image: true, ref }); const k = (await keys()).gemini; if (!process.env.GEMINI_API_KEY && !k) throw oops(503, 'No AI for pictures.', 'noai'); let last;
-  if ((await usage()).usd >= MONTH_USD) throw oops(402, 'This month\'s included AI is used up.', 'spent');
+  if (fake) return fake({ prompt, image: true, ref }); const k = await mayUse(uid); if (!process.env.GEMINI_API_KEY && !k) throw oops(503, 'No AI for pictures.', 'noai'); let last; if (process.env.GEMINI_API_KEY && (await leftFor({ uid })).usd < .045 && !k) throw oops(402, 'Not enough of the free AI is left for a picture.', 'spent');
   for (const [own, model] of [...(process.env.GEMINI_API_KEY ? [['', 'gemini-3.1-flash-lite-image'], ['', 'gemini-2.5-flash-image']] : []), ...(k ? [[k, 'gemini-2.5-flash-image']] : [])]) try {
     const r = await client(own, 'v1beta').models.generateContent({ model, contents: [{ role: 'user', parts: [...(ref ? [picture(ref)] : []), { text: prompt }] }], config: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: '4:3' } } }); await spend(uid, model, r.usageMetadata || {}, !!own);
     const d = (r.candidates?.[0]?.content?.parts || []).find(p => p.inlineData && p.inlineData.data); if (d) return { type: d.inlineData.mimeType || 'image/png', buf: Buffer.from(d.inlineData.data, 'base64') }; last = new Error('no image');
