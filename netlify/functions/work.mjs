@@ -3,8 +3,8 @@ import { unsign } from '../lib/auth.mjs';
 import { pack, read, thumb } from '../lib/jobs.mjs';
 export default async req => {
   const j = await unsign(req.headers.get('x-work')); if (!j || !j.job) return;
-  if (j.job === 'read') await read(j.uid, j.id, new URL(req.url).origin.replace(/^http:\/\/(?!localhost|127)/, 'https://')); 
-  if (j.job === 'thumbs') { await new Promise(r => setTimeout(r, (j.wait || 0) * 1000)); const got = []; for (const id of j.ids) got.push(await thumb(j.uid, id)); console.log('pictures', got.join(' ')); }
-  if (j.job === 'pack') await pack(j.uid, j.id, j.want, j.mend);
+  if (j.job === 'read' && await read(j.uid, j.id, new URL(req.url).origin.replace(/^http:\/\/(?!localhost|127)/, 'https://'), j.plan) && j.plan) await pack(j.uid, j.id, ['wiring', 'code', 'steps', 'model'], 'make', true);
+  if (j.job === 'thumbs') { await new Promise(r => setTimeout(r, (j.wait || 0) * 1000)); const got = []; for (const id of j.ids) got.push(await thumb(j.uid, id, j.again)); console.log('pictures', got.join(' ')); }
+  if (j.job === 'pack') await pack(j.uid, j.id, j.want, j.how, j.flow);
 };
 export const config = { path: '/hooks/work', background: true };

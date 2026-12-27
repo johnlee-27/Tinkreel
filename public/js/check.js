@@ -241,5 +241,6 @@ globalThis.Check = (() => {
   // What the AI is told about the parts it is about to wire.
   const sheet = P => uniq(arr(P).map(p => { const f = p && facts(p.name || '', p.spec || p.value || ''); if (!f || !(f.v || f.out || f.i2c || f.cells)) return ''; const b = []; if (f.v) b.push(`supply ${f.v[0]} to ${f.v[1]} V${f.soft ? ' unless the board has its own regulator' : ''}`); if (f.out) b.push(f.out === 'v' ? `its output${f.pin ? ' ' + String(f.pin).replace(/[^a-z|]/g, '').split('|')[0].toUpperCase() : ''} is as high as its supply` : `its output is ${f.out} V`); if (f.in) b.push(`its inputs take ${f.in > 3.4 ? 3.3 : f.in} V`); if (f.pk || f.ma > 60) b.push(`draws ${f.ma} mA${f.each ? ' each' : ''}${f.pk ? `, ${f.pk} mA at worst` : ''}`); if (f.i2c) b.push(`I2C address 0x${f.i2c[0].toString(16)}${f.i2c[1] ? ` or 0x${f.i2c[1].toString(16)}` : ', fixed'}`); if (f.cells) b.push('charges one lithium cell only, never cells in series'); return `${f.n}: ${b.join(', ')}.`; }).filter(Boolean));
   const line = f => `${f.t}. ${f.why} ${f.fix}`;
-  return { wiring, list, match, facts, boardOf, pinOf, origin, seenAt, sig, wsig, sheet, line, PARTS, BOARDS };
+  const whole = (a, p) => sig([arr(a && a.parts).map(x => [x.name, x.spec || '', +x.qty || 1]), wsig(p && p.wiring), (p && p.code) || '', arr(p && p.steps).map(s => [s.title, s.do])]);
+  return { wiring, list, match, facts, boardOf, pinOf, origin, seenAt, sig, wsig, whole, sheet, line, PARTS, BOARDS };
 })();

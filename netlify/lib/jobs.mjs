@@ -1,5 +1,5 @@
 // The slow work: watching a post, and preparing a build. Runs in the background worker.
-import { change, data, files, patchIdea, readJSON, EMPTY } from './store.mjs';
+import { apply, change, data, files, patchIdea, readJSON, EMPTY } from './store.mjs';
 import { randomUUID } from 'node:crypto';
 import { ask, keys, picture } from './ai.mjs';
 import { sign } from './auth.mjs';
@@ -9,6 +9,7 @@ import { makeThumb } from './thumb.mjs';
 import { prices } from './shop.mjs';
 import { after, nowOf } from './versions.mjs';
 import '../../public/js/check.js';
+import { review, rules } from './review.mjs';
 const Check = globalThis.Check;
 
 const arr = v => Array.isArray(v) ? v : [], num = (v, d = 0) => Number.isFinite(+v) && v !== '' && v !== null ? +v : d, slug = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60), str = (v, n = 400) => String(v ?? '').slice(0, n);
@@ -32,7 +33,7 @@ async function attach(list, own, site) {
   return { out, clear: () => Promise.allSettled(temp.map(k => files().delete(k))) };
 }
 
-export async function read(uid, id, site) {
+export async function read(uid, id, site, plan) {
   const it = (await readJSON('state/' + uid) || EMPTY).docs['ideas/' + id]?.d; if (!it) return;
   const stage = t => patchIdea(uid, id, { work: { k: 'read', stage: t, at: Date.now() } });
   const need = why => patchIdea(uid, id, { state: 'need', why, work: null });
@@ -52,52 +53,63 @@ export async function read(uid, id, site) {
     let value, watched = false; for (const [n, go] of plans.entries()) try { value = await go(); watched = n < plans.length - 1; break; } catch (e) { if (n === plans.length - 1 || ![400, 413, 502].includes(e.status)) throw e; console.log('plan', n, e.message); }
     const src = str(post && post.text, 6000), how = watched ? 'video' : pics.length ? 'pictures' : 'text', base = { src, how, secs: post ? post.secs : 0, by: str(post && post.by, 60), ...(cover ? { cover: Date.now() } : {}) };
     if (value.readable === false || !value.title) { await patchIdea(uid, id, { ...base, state: 'need', why: str(value.why_not, 240) || 'It is not clear what this project is.', work: null }); return; }
-    const a = tidy(value), was = it.ver ? await nowOf(uid, id, it) : null; await patchIdea(uid, id, { ...base, a, state: 'ready', why: null, fresh: Date.now(), work: { k: 'shop', stage: 'Picking a picture and checking prices', at: Date.now() } }); const vers = await after(uid, id, was, 'The app read the post again') || {};
-    const [shop, pic] = await Promise.all([prices(a.parts).catch(() => null), makeThumb({ uid, id, a, video, secs: post && post.secs, pics: [...shots, ...pics.filter(p => !shots.includes(p))] }).catch(e => { console.log('thumb', e.message); return null; })]); await patchIdea(uid, id, { ...(shop ? { shop } : {}), ...(pic || {}), ...vers, thumbTry: 1, work: null });
+    let a = tidy(value); const was = it.ver ? await nowOf(uid, id, it) : null, clash = Check.list(a).stop; if (clash.length) { await stage('Checking the parts list'); try { const v = (await ask({ uid, prompt: P.parts(a, clash.map(Check.line)), max: 16000 })).value, n = tidy({ ...a, parts: arr(v.parts || v) }); if (n.parts.length > 1 && Check.list(n).stop.length < clash.length) a = n; } catch (e) { console.log('list', e.message); } } await patchIdea(uid, id, { ...base, a, state: 'ready', why: null, fresh: Date.now(), work: { k: 'shop', stage: 'Picking a picture and checking prices', at: Date.now() } }); const vers = await after(uid, id, was, 'The app read the post again') || {};
+    const [shop, pic] = await Promise.all([prices(a.parts).catch(() => null), makeThumb({ uid, id, a, video, secs: post && post.secs, pics: [...shots, ...pics.filter(p => !shots.includes(p))] }).catch(e => { console.log('thumb', e.message); return null; })]); await patchIdea(uid, id, { ...(shop ? { shop } : {}), ...(pic || {}), ...vers, thumbTry: 1, work: plan ? { k: 'pack', left: ['wiring', 'code', 'steps', 'model', 'review'], stage: 'Making the plan', at: Date.now(), flow: 1 } : null }); return true;
   } catch (e) { console.log('read failed', e.message); await patchIdea(uid, id, { state: it.a ? 'ready' : 'failed', why: e.status ? e.message : 'Something went wrong while reading it. Try again.', work: null }); }
 }
 
 // Gives a project saved earlier its picture.
-export async function thumb(uid, id) {
-  const it = (await readJSON('state/' + uid) || EMPTY).docs['ideas/' + id]?.d; if (!it || !it.a || it.thumb) return 'kept'; let out = null;
+export async function thumb(uid, id, again) {
+  const docs = (await readJSON('state/' + uid) || EMPTY).docs, own = docs['projects/' + id]?.d; if (own) return ownThumb(uid, id, own, again); const it = docs['ideas/' + id]?.d; if (!it || !it.a || (it.thumb && !again)) return 'kept'; let out = null;
   try {
     const k = await keys(), up = []; for (let i = 0; i < num(it.up); i++) { const f = await files().getWithMetadata(`up/${uid}/${id}/${i}`, { type: 'arrayBuffer' }); if (f) up.push({ type: f.metadata.type, buf: Buffer.from(f.data) }); }
     const post = it.url ? await openPost(it.url, k).catch(() => null) : null, pics = up.filter(f => /^image\//.test(f.type)); let video = up.find(f => /^video\//.test(f.type)) || null; if (!video && post && post.video) video = await getVideo(post.video);
     if (post && !video) for (const u of post.images.slice(0, 5)) { const g = await getImage(u); if (g) pics.push(g); }
     if (!pics.length && !video) { const c = await files().getWithMetadata(`pic/${uid}/${id}`, { type: 'arrayBuffer' }); if (c) pics.push({ type: c.metadata.type, buf: Buffer.from(c.data) }); }
-    out = await makeThumb({ uid, id, a: it.a, video, secs: post && post.secs, pics });
+    out = await makeThumb({ uid, id, a: it.a, video: again === 'made' ? null : video, secs: post && post.secs, pics: again === 'made' ? [] : pics });
   } catch (e) { console.log('thumb', e.message); }
-  await patchIdea(uid, id, { ...(out || {}), thumbTry: num(it.thumbTry) + 1 }); return out ? out.thumbBy : 'none';
+  await patchIdea(uid, id, { ...(out || {}), thumbTry: num(it.thumbTry) + 1, picWork: null }); return out ? out.thumbBy : 'none';
+}
+// A project built before the app existed has only a name and a few notes to go by.
+async function ownThumb(uid, id, p, again) {
+  if (p.thumb && !again) return 'kept'; let out = null; try { out = await makeThumb({ uid, id, a: { title: str(p.title, 90), one_line: str(p.notes, 200), what: '', parts: [] } }); } catch (e) { console.log('thumb', e.message); }
+  await change('state/' + uid, st => st.docs['projects/' + id] ? apply(st, [{ path: 'projects/' + id, op: 'update', data: { ...(out || {}), thumbTry: num(p.thumbTry) + 1, picWork: null } }], true) : undefined, EMPTY); return out ? out.thumbBy : 'none';
 }
 
-const NAMES = { parts: 'parts list', model: '3D model', wiring: 'wiring', code: 'code', steps: 'steps' };
+const NAMES = { model: '3D model', wiring: 'wiring', code: 'code', steps: 'steps' }, tell = l => l.map(Check.line);
 // An answer is checked by the same rules the page shows. If it has faults the AI is told which, and the better answer is kept.
-async function better(go, faults, had) {
-  let best = had || await go(), bad = faults(best), tries = had ? 2 : 1;
-  while (tries-- && bad.length) try { const next = await go(best, bad), b = faults(next); if (b.length < bad.length) { best = next; bad = b; } } catch (e) { console.log('again', e.message); if (had && !tries && best === had) throw e; }
-  if (had && best === had) throw Object.assign(new Error('the AI could not fix it this time. Try again, or copy the problems and change it by hand'), { status: 500 }); return best;
+async function better(go, faults, had, extra = []) {
+  const one = had || await go(), bad = [...new Set([...faults(one), ...extra])]; if (!bad.length) return one;
+  try { const two = await go(one, bad); return faults(two).length < bad.length ? two : one; } catch (e) { console.log('again', e.message); if (had) throw e; return one; }
 }
-const WORTH = ['level', 'budget', 'board'], tell = l => l.map(Check.line);
-export async function pack(uid, id, want, mend = false) {
-  const it = (await readJSON('state/' + uid) || EMPTY).docs['ideas/' + id]?.d; if (!it || !it.a) return; const key = `pack/${uid}/${id}`, was = it.ver ? await nowOf(uid, id, it) : null, left = new Set(want), failed = [], mine = x => ({ ...x, parts: arr(x.parts).map(p => (it.sure || {})[p.key] ? { ...p, from: 'you' } : p) }); let vers = {}, a = mine(it.a), had = mend ? (await readJSON(key) || {}).wiring : null;
-  const show = () => patchIdea(uid, id, { work: left.size ? { k: 'pack', left: [...left], stage: 'Preparing the ' + [...left].map(x => NAMES[x]).join(', '), at: Date.now() } : null, ...(left.size ? {} : { packed: Date.now(), packFail: failed.length ? failed : null, ...vers }) });
-  const put = p => change(key, v => ({ ...v, ...p }), {}), done = async k => { left.delete(k); if (!left.size && was) vers = await after(uid, id, was, mend ? 'The app fixed the problems it found' : `The app made the ${want.map(x => NAMES[x]).join(', ')} again`) || {}; await show(); };
-  const step = async (k, fn) => { if (!left.has(k)) return; try { await put(await fn()); } catch (e) { console.log('pack', k, e.message); failed.push(k + ': ' + (e.status ? e.message : 'could not be made')); } await done(k); };
+// `want` is what to make. After that the whole project is reviewed: 'make' and 'mend' also fix what is wrong, 'look' only reports.
+export async function pack(uid, id, want, how = 'make', flow = false) {
+  const it = (await readJSON('state/' + uid) || EMPTY).docs['ideas/' + id]?.d; if (!it || !it.a) return; const key = `pack/${uid}/${id}`, was = it.ver ? await nowOf(uid, id, it) : null, todo = want.filter(k => NAMES[k]), left = new Set([...todo, 'review']), failed = [], mine = x => ({ ...x, parts: arr(x.parts).map(p => (it.sure || {})[p.key] ? { ...p, from: 'you' } : p) }); let vers = {}, a = mine(it.a);
+  const show = stage => patchIdea(uid, id, { work: left.size ? { k: 'pack', left: [...left], stage: stage || (left.size > 1 ? 'Making the ' + [...left].filter(x => NAMES[x]).map(x => NAMES[x]).join(', ') : 'Checking all of it like an engineer'), at: Date.now(), ...(flow ? { flow: 1 } : {}) } : null, ...(left.size ? {} : { packed: Date.now(), packFail: failed.length ? failed : null, ...vers }) });
+  const put = p => change(key, v => ({ ...v, ...p }), {}), step = async (k, fn) => { if (!left.has(k)) return; try { await put(await fn()); } catch (e) { console.log('pack', k, e.message); failed.push(k + ': ' + (e.status ? e.message : 'could not be made')); } left.delete(k); await show(); };
+  const J = async (prompt, o) => (await ask({ uid, prompt, ...o })).value, text = async prompt => { const r = await ask({ uid, prompt, json: false, think: 'MEDIUM', max: 32000 }); if (r.cut) throw Object.assign(new Error('the code came out too long. Try the simpler version'), { status: 500 }); return r.text.replace(/^\s*```[a-z+]*\n?/i, '').replace(/\n?```\s*$/, ''); };
+  const wire = async (x, one, bad) => { const first = P.wiring(x), v = await J(bad ? P.mend(first, JSON.stringify(one), bad) : first, { think: 'MEDIUM', max: 24000 }); if (!arr(v.parts).length) throw new Error('empty'); return v; }, guide = async (x, w, one, bad) => { const first = P.steps(x, w), s = await J(bad ? P.mend(first, JSON.stringify(one), bad) : first, { max: 20000 }), v = arr(s.steps || s); if (!v.length) throw new Error('empty'); return v; };
+  const wBad = w => tell(Check.wiring(w).stop), cBad = w => c => { const r = Check.wiring(w, c); return tell([...r.stop, ...r.care].filter(f => f.id === 'code')); };
   await show();
-  await step('parts', async () => {
-    const bad = x => tell(Check.list(x).stop), next = await better(async (one, f) => { const { value } = await ask({ uid, prompt: P.parts(mine(one), f), max: 16000 }), n = tidy({ ...it.a, parts: arr(value.parts || value) }); if (n.parts.length < 2) throw new Error('empty'); return n; }, bad, it.a);
-    const shop = await prices(next.parts).catch(() => null); await patchIdea(uid, id, { a: next, ...(shop ? { shop } : {}) }); it.a = next; a = mine(next); had = null; return {};
-  });
-  const three = step('model', async () => { const { value } = await ask({ uid, prompt: P.model(a), think: 'MEDIUM', max: 32000 }), m = P.tidyModel(value); if (m.parts.length < 4) throw new Error('empty'); return { model: m }; });
-  await step('wiring', async () => {
-    const first = P.wiring(a), faults = w => { const r = Check.wiring(w); return tell(had ? [...r.stop, ...r.care.filter(f => WORTH.includes(f.id))] : r.stop); }; if (had && !faults(had).length) had = null;
-    const w = await better(async (one, f) => { const { value: v } = await ask({ uid, prompt: f ? P.mend(first, JSON.stringify(one), f) : first, think: 'MEDIUM', max: 24000 }); if (!arr(v.parts).length) throw new Error('empty'); return v; }, faults, had); return { wiring: w, wires: [] };
-  });
-  const w = (await readJSON(key) || {}).wiring, board = w && w.board && w.board.ref;
-  if (left.has('code') && !board) await done('code');
-  await Promise.all([three, step('code', async () => {
-    const first = P.code(a, w), faults = c => { const r = Check.wiring(w, c); return tell([...r.stop, ...r.care].filter(f => f.id === 'code')); };
-    return { code: await better(async (one, f) => { const r = await ask({ uid, prompt: f ? P.mend(first, one, f) : first, json: false, think: 'MEDIUM', max: 32000 }); if (r.cut) throw Object.assign(new Error('the code came out too long. Try the simpler version'), { status: 500 }); return r.text.replace(/^\s*```[a-z+]*\n?/i, '').replace(/\n?```\s*$/, ''); }, faults) };
-  }), step('steps', async () => { const { value: s } = await ask({ uid, prompt: P.steps(a, w), max: 20000 }); const v = arr(s.steps || s); if (!v.length) throw new Error('empty'); return { steps: v, ticks: [] }; })]);
+  if (todo.length) {
+    const three = step('model', async () => { const m = P.tidyModel(await J(P.model(a), { think: 'MEDIUM', max: 32000 })); if (m.parts.length < 4) throw new Error('empty'); return { model: m }; });
+    await step('wiring', async () => ({ wiring: await better((one, bad) => wire(a, one, bad), wBad), wires: [] })); const w = (await readJSON(key) || {}).wiring; if (left.has('code') && !(w && w.board && w.board.ref)) left.delete('code');
+    await Promise.all([three, step('code', async () => { const first = P.code(a, w); return { code: await better((one, bad) => text(bad ? P.mend(first, one, bad) : first), cBad(w)) }; }), step('steps', async () => ({ steps: await guide(a, w), ticks: [] }))]);
+  }
+  // now the whole of it, by rules and by a fresh look
+  const p = await readJSON(key) || {}, old = p.review && p.review.sig === Check.whole(it.a, p) ? arr(p.review.faults).filter(f => f.state === 'left' && f.by === 'look') : [];
+  if (todo.length && todo.every(k => k === 'model')) left.clear(); // a new 3D model changes nothing electrical
+  if (left.has('review')) try {
+    const r = await review({ uid, a, p, by: how === 'look' ? 'you' : 'app', fix: how !== 'look', known: how === 'mend' ? old : [], first: how !== 'mend' || (!old.length && !rules(a, p).faults.length), stage: show, remake: async (area, bad, now) => {
+      if (area === 'parts') { const v = await J(P.parts(now.a, bad), { max: 16000 }), n = tidy({ ...now.a, parts: arr(v.parts || v) }); return n.parts.length > 1 && Check.list(n).stop.length <= Check.list(now.a).stop.length && Check.whole(n) !== Check.whole(now.a) ? { ...now, a: n } : null; }
+      const w = now.p.wiring; if (area === 'wiring') { const v = await better((one, f) => wire(now.a, one, f), wBad, w, bad); return v !== w && wBad(v).length <= wBad(w).length ? { a: now.a, p: { ...now.p, wiring: v, wires: [] } } : null; }
+      if (area === 'code') { const first = P.code(now.a, w), c = await better((one, f) => text(P.mend(first, one, f)), cBad(w), now.p.code, bad); return c !== now.p.code ? { a: now.a, p: { ...now.p, code: c } } : null; }
+      return { a: now.a, p: { ...now.p, steps: await guide(now.a, w, now.p.steps, bad), ticks: [] } };
+    } });
+    if (r.changed.includes('parts')) { const shop = await prices(r.a.parts).catch(() => null); await patchIdea(uid, id, { a: r.a, ...(shop ? { shop } : {}) }); }
+    await put({ ...Object.fromEntries(['wiring', 'code', 'steps', 'wires', 'ticks'].filter(k => r.p[k] !== p[k]).map(k => [k, r.p[k]])), review: r.note }); if (how === 'mend' && !r.changed.length) failed.push('The AI could not fix it this time. Try again, or copy the problems and change it by hand');
+  } catch (e) { console.log('review', e.message); }
+  left.clear(); if (was) vers = await after(uid, id, was, how === 'mend' ? 'The app fixed the problems it found' : `The app made the ${todo.map(x => NAMES[x]).join(', ')} again`) || {}; await show();
+  if (flow) { const f = arr(((await readJSON(key) || {}).review || {}).faults), n = f.filter(x => x.state === 'fixed').length, l = f.filter(x => x.state === 'left').length; await change('state/' + uid, st => st.docs['ideas/' + id] ? apply(st, [{ path: 'pings/made-' + id, op: 'set', data: { kind: 'ready', idea: id, title: it.a.title, text: `The plan is made and checked.${n ? ` The app found ${n} ${n === 1 ? 'problem' : 'problems'} and fixed ${n === 1 ? 'it' : 'them'}.` : ''}${l ? ` ${l} ${l === 1 ? 'is' : 'are'} left for you to look at.` : ''}`, at: Date.now(), read: false } }], true) : undefined, EMPTY); }
 }
 export async function forget(uid, id) { const f = files(); await Promise.allSettled([data().delete(`pack/${uid}/${id}`), data().delete(`chat/${uid}/${id}`), data().delete(`vers/${uid}/${id}`), f.delete(`pic/${uid}/${id}`), f.delete(`thumb/${uid}/${id}`), f.delete(`page/${uid}/${id}`), ...Array.from({ length: 11 }, (_, i) => f.delete(`up/${uid}/${id}/${i}`))]); }

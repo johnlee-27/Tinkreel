@@ -8,13 +8,14 @@ import { keyOf, place } from '../lib/read.mjs';
 import { forget, tidy } from '../lib/jobs.mjs';
 import { bring, goTo, listOf } from '../lib/versions.mjs';
 import { prices } from '../lib/shop.mjs';
+import { put } from '../lib/thumb.mjs';
 
 const SETUP = '2b42c978c90decff1ab24afb3f3967a9a3c3eed2fa38bb32cd1d48e2b540fc99'; // hash of the one-time link that makes the first, owner account
 const json = (v, status = 200, headers = {}) => new Response(JSON.stringify(v), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers } });
 const arr = v => Array.isArray(v) ? v : [], str = (v, n) => String(v ?? '').slice(0, n), ID = /^[\w-]{4,48}$/;
 const CDN = 'https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com', PAGE = `sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: ${CDN}; style-src 'unsafe-inline' ${CDN} https://fonts.googleapis.com; font-src data: ${CDN} https://fonts.gstatic.com; img-src data: blob:; media-src data: blob:; connect-src data: blob: ${CDN}; worker-src blob:; form-action 'none'; base-uri 'none'; frame-ancestors 'self'`;
 const isMail = e => /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/.test(e) && e.length < 200;
-const LIMITS = { own: { read: 60, pack: 25, ask: 120 }, other: { read: 8, pack: 3, ask: 25 } };
+const LIMITS = { own: { read: 60, pack: 40, ask: 120, look: 40 }, other: { read: 8, pack: 6, ask: 25, look: 6 } };
 
 async function count(s, k) { // daily limits, so one person can't use up everybody's AI
   const day = new Date(Date.now() + 198e5).toISOString().slice(0, 10), max = LIMITS[s.own ? 'own' : 'other'][k]; let over = false;
@@ -28,6 +29,8 @@ async function work(url, body) {
 }
 const logged = async (u, st, extra = {}) => json({ me: { name: u.name, email: u.email, owner: !!u.owner }, ...extra }, 200, { 'set-cookie': cookie(await session(u, st.sv)) });
 
+// Saved ideas, and builds that did not come from one, that still have no picture.
+const needPic = st => Object.entries(st.docs).filter(([p, v]) => !v.d.thumb && (v.d.thumbTry || 0) < 2 && (p.startsWith('ideas/') ? v.d.a && !v.d.work : p.startsWith('projects/') && !v.d.idea)).map(([p]) => p.split('/')[1]).slice(0, 6);
 const routes = {
   async 'GET hello'(c) { const cf = await conf(), s = await who(c.req); let me = null; if (s) { const u = await readJSON('user/' + s.e), st = u && await readJSON('state/' + s.uid); if (st && st.sv === s.sv) me = { name: u.name, email: u.email, owner: !!u.owner }; } return json({ me, open: !!cf.open, ready: !!cf.owner }); },
   async 'POST signup'({ b }) {
@@ -58,7 +61,7 @@ const routes = {
   async 'GET state'({ s, q }) { const st = await state(s), rev = Math.max(0, +q.get('rev') || 0); return json(since(st, rev > st.rev ? 0 : rev)); },
   async 'POST state'({ s, b }) {
     await state(s); const rev = Math.max(0, +b.rev || 0), ops = arr(b.ops), st = await change('state/' + s.uid, v => apply(v, ops), EMPTY);
-    for (const o of ops) if (o && o.op === 'del' && /^ideas\/[\w-]+$/.test(o.path)) await forget(s.uid, o.path.slice(6)); return json(since(st, rev));
+    for (const o of ops) if (o && o.op === 'del' && /^(ideas|projects)\/[\w-]+$/.test(o.path)) await (o.path[0] === 'i' ? forget(s.uid, o.path.slice(6)) : files().delete(`thumb/${s.uid}/${o.path.slice(9)}`)); return json(since(st, rev));
   },
   // Save a link, some text, screenshots or a short video, and start reading it straight away.
   async 'POST add'({ s, req, url }) {
@@ -67,13 +70,15 @@ const routes = {
     const k = link && keyOf(link), same = !cur && k && Object.entries(st.docs).find(([p, v]) => p.startsWith('ideas/') && v.d.url && keyOf(v.d.url) === k); if (same) return json({ id: same[0].slice(6), dup: true, ...since(st, 0) });
     await count(s, 'read'); for (const [i, x] of up.entries()) await files().set(`up/${s.uid}/${id}/${i}`, x, { metadata: { type: x.type } });
     const w = { k: 'read', stage: 'Starting', at: Date.now() }, rev = Math.max(0, +f.get('rev') || 0), next = await change('state/' + s.uid, v => apply(v, [cur ? { path: 'ideas/' + id, op: 'update', data: { ...(link ? { url: link } : {}), ...(typed ? { typed } : {}), ...(up.length ? { up: up.length } : {}), why: null, work: w } } : { path: 'ideas/' + id, op: 'set', data: { url: link, typed, up: up.length, added: Date.now(), state: 'new', status: 'idea', work: w } }], true), EMPTY);
-    try { await work(url, { job: 'read', uid: s.uid, id }); } catch (e) { await change('state/' + s.uid, v => apply(v, [{ path: 'ideas/' + id, op: 'update', data: { work: null, state: cur && cur.d.a ? 'ready' : 'failed', why: e.message } }], true), EMPTY); }
+    // The whole plan is made and checked straight away, unless that is switched off or there already is one.
+    const plan = (st.docs['bench/me']?.d || {}).auto !== false && !(cur && cur.d.packed) && await count(s, 'pack').then(() => true, () => false);
+    try { await work(url, { job: 'read', uid: s.uid, id, plan }); } catch (e) { await change('state/' + s.uid, v => apply(v, [{ path: 'ideas/' + id, op: 'update', data: { work: null, state: cur && cur.d.a ? 'ready' : 'failed', why: e.message } }], true), EMPTY); }
     return json({ id, ...since(next, rev) });
   },
   async 'POST pack'({ s, b, url }) {
-    const st = await state(s), id = str(b.id, 48), it = st.docs['ideas/' + id]; if (!it || !it.d.a) throw oops(404, 'That project is not here any more.'); const want = arr(b.want).filter(k => ['parts', 'model', 'wiring', 'code', 'steps'].includes(k)); if (!want.length) throw oops(400, 'Nothing to prepare.');
-    if (it.d.work && it.d.work.at > Date.now() - 9e5) return json(since(st, +b.rev || 0)); await count(s, 'pack');
-    const next = await change('state/' + s.uid, v => apply(v, [{ path: 'ideas/' + id, op: 'update', data: { packFail: null, work: { k: 'pack', left: want, stage: 'Starting', at: Date.now() } } }], true), EMPTY); await work(url, { job: 'pack', uid: s.uid, id, want, mend: b.mend === true }); return json(since(next, +b.rev || 0));
+    const st = await state(s), id = str(b.id, 48), it = st.docs['ideas/' + id]; if (!it || !it.d.a) throw oops(404, 'That project is not here any more.'); const how = ['look', 'mend'].includes(b.how) ? b.how : 'make', want = how === 'make' ? arr(b.want).filter(k => ['model', 'wiring', 'code', 'steps'].includes(k)) : [], flow = b.flow === true; if (how === 'make' && !want.length) throw oops(400, 'Nothing to prepare.');
+    if (it.d.work && it.d.work.at > Date.now() - 9e5) return json(since(st, +b.rev || 0)); await count(s, how === 'look' ? 'look' : 'pack');
+    const next = await change('state/' + s.uid, v => apply(v, [{ path: 'ideas/' + id, op: 'update', data: { packFail: null, work: { k: 'pack', left: [...want, 'review'], stage: { look: 'Checking all of it like an engineer', mend: 'Fixing what was found' }[how] || 'Starting', at: Date.now(), ...(flow ? { flow: 1 } : {}) } } }], true), EMPTY); await work(url, { job: 'pack', uid: s.uid, id, want, how, flow }); return json(since(next, +b.rev || 0));
   },
   async 'GET pack'({ s, q }) { await state(s); const id = str(q.get('id'), 48); if (!ID.test(id)) throw oops(400, 'Bad id'); const [p, c] = await Promise.all([readJSON(`pack/${s.uid}/${id}`), readJSON(`chat/${s.uid}/${id}`)]); return json({ pack: p || {}, chat: c ? c.turns : [] }); },
   async 'POST ticks'({ s, b }) { await state(s); const id = str(b.id, 48), ints = v => [...new Set(arr(v).filter(Number.isInteger))].slice(0, 200); if (!ID.test(id)) throw oops(400, 'Bad id'); await change(`pack/${s.uid}/${id}`, v => ({ ...v, ...(b.wires ? { wires: ints(b.wires) } : {}), ...(b.ticks ? { ticks: ints(b.ticks) } : {}) }), {}); return json({ ok: true }); },
@@ -98,8 +103,17 @@ const routes = {
     if (html) await files().set(`page/${s.uid}/${id}`, html); else await files().delete(`page/${s.uid}/${id}`); return json(since(await change('state/' + s.uid, v => apply(v, [{ path: 'ideas/' + id, op: 'update', data: { page: html ? Date.now() : null } }], true), EMPTY), +b.rev || 0));
   },
   async 'GET page'({ s, q }) { const id = str(q.get('id'), 48), h = ID.test(id) && await files().get(`page/${s.uid}/${id}`); if (!h) throw oops(404, 'No page'); return new Response(h, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'private, max-age=31536000, immutable', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': PAGE } }); },
+  // Change a project's picture: your own photo, one the AI makes, the moment from the post, or one taken from its 3D model.
+  async 'POST thumb'({ s, b, url }) {
+    const st = await state(s), id = str(b.id, 48), path = ['ideas/', 'projects/'].map(k => k + id).find(p => st.docs[p]), d = path && st.docs[path].d, save = data => change('state/' + s.uid, v => v.docs[path] ? apply(v, [{ path, op: 'update', data }], true) : undefined, EMPTY); if (!path) throw oops(404, 'That project is not here any more.');
+    if (typeof b.image === 'string') {
+      const m = /^data:(image\/(?:jpeg|webp|png));base64,([A-Za-z0-9+/=]+)$/.exec(b.image), buf = m && Buffer.from(m[2], 'base64'), ok = buf && buf.length < 1.5e6 && (buf[0] === 0xff && buf[1] === 0xd8 || buf.toString('latin1', 0, 4) === 'RIFF' || buf.toString('latin1', 1, 4) === 'PNG'); if (!ok) throw oops(400, 'That picture could not be used. Try another one.');
+      const model = b.by === 'model'; if (model && d.thumb) return json(since(st, +b.rev || 0)); return json(since(await save(await put(s.uid, id, buf, m[1], model ? 'model' : 'you')), +b.rev || 0));
+    }
+    await count(s, 'pack'); const next = await save({ picWork: Date.now() }); await work(url, { job: 'thumbs', uid: s.uid, ids: [id], again: b.kind === 'reel' ? 'reel' : 'made' }); return json(since(next, +b.rev || 0));
+  },
   // Projects saved before pictures existed get theirs here, a few at a time.
-  async 'POST thumbs'({ s, url }) { const st = await state(s), ids = Object.entries(st.docs).filter(([p, v]) => p.startsWith('ideas/') && v.d.a && !v.d.thumb && !v.d.work && (v.d.thumbTry || 0) < 2).map(([p]) => p.slice(6)).slice(0, 6); if (ids.length) { await count(s, 'pack'); await work(url, { job: 'thumbs', uid: s.uid, ids }); } return json({ ids }); },
+  async 'POST thumbs'({ s, url }) { const st = await state(s), ids = needPic(st); if (ids.length) { await count(s, 'pack'); await work(url, { job: 'thumbs', uid: s.uid, ids }); } return json({ ids }); },
   async 'GET export'({ s }) { const st = await state(s), out = { app: 'Tinkreel', at: new Date().toISOString(), docs: Object.fromEntries(Object.entries(st.docs).map(([p, v]) => [p, v.d])), packs: {} }; for (const p of Object.keys(st.docs)) if (p.startsWith('ideas/')) { const k = await readJSON(`pack/${s.uid}/${p.slice(6)}`); if (k) out.packs[p.slice(6)] = k; } return new Response(JSON.stringify(out, null, 1), { headers: { 'content-type': 'application/json', 'content-disposition': 'attachment; filename="tinkreel.json"', 'cache-control': 'no-store' } }); },
 
   async 'GET settings'({ s }) { await state(s); if (!s.own) throw oops(403, 'Only the owner can see this.'); const c = await conf(), u = await usage(); return json({ open: !!c.open, gemini: !!(c.gemini || process.env.RTB_GEMINI_KEY), apify: !!(c.apify || process.env.APIFY_TOKEN), used: u.usd || 0, max: MONTH_USD, calls: u.calls || 0, included: !!process.env.GEMINI_API_KEY, last: await readJSON('app/ai-last') }); },

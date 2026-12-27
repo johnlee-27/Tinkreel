@@ -20,7 +20,7 @@ for f in glob.glob(R + '/draft/pics/*'): shutil.copy(f, O + '/pics')
 d = json.load(open(os.environ.get('TINKREEL_DATA') or R + '/test/sample.json')); docs = {}
 for k, v in d['docs'].items():
     v = {a: b for a, b in v.items() if a not in ('src', 'cover', 'work', 'fresh', 'by')}
-    if k in ('ideas/imy1un0slaecfm', 'ideas/imy1urlnxr35mi', 'ideas/imy1uumkgeu0et') and os.listdir(O + '/pics'): v['thumb'] = 1
+    if k in ('ideas/imy1un0slaecfm', 'ideas/imy1urlnxr35mi', 'ideas/imy1uumkgeu0et', 'ideas/imy1vbrya7hadc', 'projects/nitelite', 'projects/rust-in-peace') and os.listdir(O + '/pics'): v['thumb'] = 1
     docs[k] = v
 shutil.copy(R + '/test/answer.txt', O + '/sample.txt') # a made-up answer from another AI, so the round trip can be tried inside the draft
 put('data.json', json.dumps([{'docs': docs, 'packOf': 'imy1urlnxr35mi', 'pack': d['pack'], 'example': json.load(open(R + '/draft/example.json'))}], ensure_ascii=False))

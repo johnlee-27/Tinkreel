@@ -49,12 +49,12 @@ export async function ask({ uid, prompt, media = [], json = true, light = false,
   await writeJSON('app/ai-last', { at: Date.now(), notes }).catch(() => {});
   const s = last && last.status; throw oops(s === 429 ? 429 : 502, s === 429 ? 'The AI has reached its free limit for now. Your link is saved, so try again in a while.' : 'The AI did not answer properly. Try again in a minute.', s === 429 ? 'limit' : 'ai');
 }
-// Makes a picture. Used only for a project that has no picture of its own.
-export async function draw({ uid, prompt }) {
-  if (fake) return fake({ prompt, image: true }); const k = (await keys()).gemini; if (!process.env.GEMINI_API_KEY && !k) throw oops(503, 'No AI for pictures.', 'noai'); let last;
+// Makes a picture. Used only for a project that the post never really shows.
+export async function draw({ uid, prompt, ref }) {
+  if (fake) return fake({ prompt, image: true, ref }); const k = (await keys()).gemini; if (!process.env.GEMINI_API_KEY && !k) throw oops(503, 'No AI for pictures.', 'noai'); let last;
   if ((await usage()).usd >= MONTH_USD) throw oops(402, 'This month\'s included AI is used up.', 'spent');
   for (const [own, model] of [...(process.env.GEMINI_API_KEY ? [['', 'gemini-3.1-flash-lite-image'], ['', 'gemini-2.5-flash-image']] : []), ...(k ? [[k, 'gemini-2.5-flash-image']] : [])]) try {
-    const r = await client(own, 'v1beta').models.generateContent({ model, contents: [{ role: 'user', parts: [{ text: prompt }] }], config: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: '4:3' } } }); await spend(uid, model, r.usageMetadata || {}, !!own);
+    const r = await client(own, 'v1beta').models.generateContent({ model, contents: [{ role: 'user', parts: [...(ref ? [picture(ref)] : []), { text: prompt }] }], config: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: '4:3' } } }); await spend(uid, model, r.usageMetadata || {}, !!own);
     const d = (r.candidates?.[0]?.content?.parts || []).find(p => p.inlineData && p.inlineData.data); if (d) return { type: d.inlineData.mimeType || 'image/png', buf: Buffer.from(d.inlineData.data, 'base64') }; last = new Error('no image');
   } catch (e) { last = e; console.log('draw', model, String(e.message).slice(0, 300)); }
   throw last;

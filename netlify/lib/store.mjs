@@ -40,7 +40,7 @@ export function apply(st, ops, server = false) {
     if (!o || !PATH.test(o.path || '')) continue; const cur = st.docs[o.path];
     if (o.op === 'del') { if (cur) { delete st.docs[o.path]; st.gone[o.path] = now; } continue; }
     if (!o.data || typeof o.data !== 'object' || Array.isArray(o.data)) continue;
-    if (!server) { delete o.data.work; if (o.path.startsWith('ideas/') && o.op !== 'set') for (const k of ['a', 'src', 'cover', 'thumb', 'thumbTry', 'page', 'ver', 'verName']) delete o.data[k]; }
+    if (!server) { delete o.data.work; if (o.op !== 'set' && /^(ideas|projects)\//.test(o.path)) for (const k of ['a', 'src', 'cover', 'thumb', 'thumbBy', 'thumbTry', 'picWork', 'page', 'ver', 'verName']) delete o.data[k]; }
     if (o.op === 'set') { if (!cur && o.path.startsWith('ideas/') && Object.keys(st.docs).filter(p => p.startsWith('ideas/')).length >= LIMIT.ideas) throw Object.assign(new Error('You have reached 400 saved ideas. Delete a few first.'), { status: 409 }); st.docs[o.path] = { r: now, d: o.data }; delete st.gone[o.path]; }
     else if (o.op === 'update') { if (!cur) continue; const d = { ...cur.d }; for (const [k, v] of Object.entries(o.data)) v === null ? delete d[k] : d[k] = v; st.docs[o.path] = { r: now, d }; }
   }

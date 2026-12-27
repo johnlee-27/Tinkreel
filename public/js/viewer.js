@@ -75,6 +75,25 @@ const Solid = (() => {
     return { scene, all, shut, wide, soft, floor, low, drop, cam: new T.PerspectiveCamera(28, 1, shut.rad / 40, R * 60) };
   }
 
+  // A still picture of the model in soft studio light. Many shots, each a hair different, are averaged,
+  // so edges come out smooth and shadows fade the way they do under a window.
+  function still(model, w = 880, h = 660, o = {}) {
+    const T = THREE, r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }), S = build(model, r), { scene, cam, shut, all } = S, gl = r.getContext(), N = o.shots || 32, sum = new Float32Array(w * h * 3), px = new Uint8Array(w * h * 4), hal = (i, b) => { let f = 1, x = 0; while (i) { f /= b; x += f * (i % b); i = Math.floor(i / b); } return x; };
+    try {
+      r.setPixelRatio(1); r.setSize(w, h, false); const g = document.createElement('canvas'), x = g.getContext('2d'); g.width = 4; g.height = 256; const lg = x.createLinearGradient(0, 0, 0, 256); lg.addColorStop(0, o.top || '#eef6f3'); lg.addColorStop(1, o.low || '#cfe2dc'); x.fillStyle = lg; x.fillRect(0, 0, 4, 256); const bg = new T.CanvasTexture(g); bg.encoding = T.sRGBEncoding; scene.background = bg;
+      S.floor.material.opacity = o.shade || .24; const sun = scene.children.find(c => c.isDirectionalLight), key = sun.position.clone().sub(shut.mid), R = key.length(), th = o.th ?? .62, ph = o.ph ?? 1.12, dir = new T.Vector3(Math.sin(ph) * Math.sin(th), Math.cos(ph), Math.sin(ph) * Math.cos(th)), mid = shut.mid.clone(), v = new T.Vector3(); let d = shut.rad / Math.sin(14 * Math.PI / 180); cam.aspect = w / h; cam.updateProjectionMatrix();
+      const pts = all.flatMap(m => { const b = new T.Box3().setFromObject(m), l = []; for (const a of [b.min, b.max]) for (const c of [b.min, b.max]) for (const e of [b.min, b.max]) l.push(new T.Vector3(a.x, c.y, e.z)); return l; });
+      for (let i = 0; i < 5; i++) { cam.position.copy(mid).addScaledVector(dir, d); cam.lookAt(mid); cam.updateMatrixWorld(); const lo = [9, 9], hi = [-9, -9]; for (const p of pts) { v.copy(p).project(cam); lo[0] = Math.min(lo[0], v.x); hi[0] = Math.max(hi[0], v.x); lo[1] = Math.min(lo[1], v.y); hi[1] = Math.max(hi[1], v.y); } const e = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), u = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 1), tall = d * Math.tan(14 * Math.PI / 180); mid.addScaledVector(e, (lo[0] + hi[0]) / 2 * tall * w / h).addScaledVector(u, ((lo[1] + hi[1]) / 2 + .03) * tall); d *= Math.max((hi[0] - lo[0]) / 1.6, (hi[1] - lo[1]) / 1.52); }
+      cam.position.copy(mid).addScaledVector(dir, d); cam.lookAt(mid);
+      for (let i = 0; i < N; i++) {
+        const a = hal(i + 1, 2), b = hal(i + 1, 3), t = a * Math.PI * 2; cam.setViewOffset(w, h, a - .5, b - .5, w, h);
+        if (i % 5 < 3) v.set(key.x + Math.cos(t) * R * .3 * Math.sqrt(b), key.y, key.z + Math.sin(t) * R * .3 * Math.sqrt(b)); else { const up = .25 + .75 * b, s = Math.sqrt(1 - up * up); v.set(Math.cos(t) * s, up, Math.sin(t) * s).multiplyScalar(R); } // three in five from the window, the rest from the whole sky
+        sun.position.copy(shut.mid).add(v); r.shadowMap.needsUpdate = true; r.render(scene, cam); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); for (let k = 0, j = 0; k < px.length; k += 4) { sum[j++] += px[k]; sum[j++] += px[k + 1]; sum[j++] += px[k + 2]; }
+      }
+      const c = document.createElement('canvas'); c.width = w; c.height = h; const y = c.getContext('2d'), im = y.createImageData(w, h); for (let q = 0; q < h; q++) for (let p = 0; p < w; p++) { const j = ((h - 1 - q) * w + p) * 3, k = (q * w + p) * 4, g = (sum[j] * .3 + sum[j + 1] * .59 + sum[j + 2] * .11) / N; for (let c = 0; c < 3; c++) { const u = g + (sum[j + c] / N - g) * 1.15; im.data[k + c] = (u - 128) * 1.12 + 134; } im.data[k + 3] = 255; } y.putImageData(im, 0, 0); return c.toDataURL('image/jpeg', .88);
+    } finally { scene.traverse(q => { if (q.geometry) q.geometry.dispose(); if (q.material) q.material.dispose(); }); r.dispose(); r.forceContextLoss(); }
+  }
+
   const I = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
   const BTN = [['in', 'Zoom in', '<path d="M12 6v12M6 12h12"/>'], ['out', 'Zoom out', '<path d="M6 12h12"/>'], ['full', 'Full screen', '<path d="M9 5H5v4M15 5h4v4M9 19H5v-4M15 19h4v-4"/>']];
   // Puts the model in `el`. It draws only when something moves, so it costs nothing while you read.
@@ -131,5 +150,5 @@ const Solid = (() => {
   }
   // The whole thing's outer size, for the prompt and the saved page.
   function extent(model) { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const p of clean(model).parts) { const s = dims(p), c = nums(p.pos, 3, 0), rot = nums(p.rot, 3, 0); let h = p.shape === 'box' ? s.map(v => v / 2) : p.shape === 'sphere' ? [s[0], s[0], s[0]] : p.shape === 'ring' ? [s[0] + s[1], s[1], s[0] + s[1]] : [s[0], (p.shape === 'pipe' ? s[2] : s[1]) / 2, s[0]]; if (p.shape === 'cable') { for (const q of arr(p.points)) nums(q, 3, 0).forEach((v, i) => { lo[i] = Math.min(lo[i], v + c[i]); hi[i] = Math.max(hi[i], v + c[i]); }); continue; } const [a, b, g] = rot.map(v => Math.round(v / 90) % 2); if (a) h = [h[0], h[2], h[1]]; if (b) h = [h[2], h[1], h[0]]; if (g) h = [h[1], h[0], h[2]]; h.forEach((v, i) => { lo[i] = Math.min(lo[i], c[i] - v); hi[i] = Math.max(hi[i], c[i] + v); }); } return lo[0] > hi[0] ? null : hi.map((v, i) => Math.round(v - lo[i])); }
-  return { view, stl, clean, dims, say, extent, finish };
+  return { view, still, stl, clean, dims, say, extent, finish };
 })();

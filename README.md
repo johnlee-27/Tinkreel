@@ -23,6 +23,10 @@ Tinkreel compares each project with your semester, the skills you have, your fre
 </picture>
 </p>
 
+## Checked before you build
+
+Every new project is made, then gone over again like a strict engineer would: power, voltages, pins, batteries, code and steps. What is wrong gets fixed, and the fix is checked once more. You can run a safety check yourself at any time. It ends with a short list to do by hand before the first power-on.
+
 ## Get your own circuit board
 
 Every wiring diagram becomes a real two-layer board. You see it from both sides and in 3D.

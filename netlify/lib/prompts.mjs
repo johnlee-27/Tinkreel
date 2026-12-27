@@ -133,3 +133,29 @@ ${arr(faults).map(f => '- ' + f).join('\n')}
 ${LOCAL}
 Never change or drop a part with "from":"you". Keep the key of every part you keep. Give a new or replaced part a new short key and "from":"guess".
 Reply with only this JSON, holding the whole list: {"parts":[{"key":"","name":"","spec":"","qty":1,"inr":0,"optional":false,"find":"","ask":"","from":"post|swap|guess|you"}]}`;
+export const review = (a, p, known, before) => `You are a senior electronics engineer. A junior hands you this student project to sign off before any money is spent and any power is switched on. You did not make it. Be critical, assume there are mistakes, and find them by working things out, not by trusting the text.
+
+PROJECT: ${brief(a)}
+PARTS LIST: ${JSON.stringify(arr(a.parts).map(x => `${x.qty} x ${x.name}${x.spec ? ', ' + x.spec : ''}`))}
+${facts(a)}
+WIRING: ${JSON.stringify(p.wiring || null).slice(0, 14000)}
+CODE:
+<<<
+${String(p.code || '(none)').slice(0, 18000)}
+>>>
+STEPS: ${JSON.stringify(arr(p.steps).map((s, i) => ({ n: i + 1, title: s.title, do: s.do, check: s.check, careful: s.careful }))).slice(0, 9000)}
+ALREADY FOUND BY FIXED RULES, don't repeat these: ${known && known.length ? '\n' + known.map(k => '- ' + k).join('\n') : 'nothing'}
+${before && before.length ? `AN EARLIER LOOK FOUND THESE, and the project was changed to fix them:\n${before.map(k => '- ' + k).join('\n')}\nCheck that each one is really gone. Report it again only if it is still there. Also check that the change broke nothing.\n` : ''}
+Go through all of this in order:
+1. Will it do what the project promises? Is anything missing that it can't work without, such as a supply, a charger, a cable to upload the code, a driver, a level shifter or a diode?
+2. Power: add up what each supply has to give. Can the battery give that current, how is it charged, and what happens when a motor stalls?
+3. Every signal wire: the voltage at both ends, the direction, and what the pin does while the board starts.
+4. Polarity, shorts, joined grounds, inputs left floating.
+5. What could burn, catch fire or hurt someone: lithium cells, mains, motors, blades, heat, water.
+6. Code: the same pins and the same parts as the wiring, relays that switch on when low, addresses, waiting that blocks something important, and what it does when a sensor is missing.
+7. Steps: a safe order, power off while wiring, and nothing used before it is added.
+
+Report only faults that would damage something, hurt someone, stop it working or waste money. Leave out style, nice extras and anything you are not sure of. No faults is a good answer.
+Reply with only this JSON: {"faults":[{"area":"parts|wiring|code|steps","level":"stop|watch","what":"under 9 words","why":"one plain sentence with the numbers","fix":"one plain sentence, exactly what to change","at":["U1.GPIO35"]}],"fine":["what you worked out and found right, under 9 words each, up to 6"]}
+stop means it must be fixed before building. at says exactly where: for wiring REF.PIN as written in WIRING, for parts the name in the list, for code one line copied from it, for steps the step number.`;
+
