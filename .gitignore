@@ -7,3 +7,4 @@ __pycache__
 tools/*/three.min.js
 # stills from other people's reels, only used in the private draft
 draft/pics
+.try

@@ -8,6 +8,8 @@ import * as P from './prompts.mjs';
 import { makeThumb } from './thumb.mjs';
 import { prices } from './shop.mjs';
 import { after, nowOf } from './versions.mjs';
+import '../../public/js/check.js';
+const Check = globalThis.Check;
 
 const arr = v => Array.isArray(v) ? v : [], num = (v, d = 0) => Number.isFinite(+v) && v !== '' && v !== null ? +v : d, slug = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60), str = (v, n = 400) => String(v ?? '').slice(0, n);
 const lines = (v, n = 12, l = 400) => arr(v).filter(x => x && typeof x !== 'object').map(x => str(x, l)).slice(0, n);
@@ -15,7 +17,7 @@ export function tidy(a) {
   const objs = (v, n) => arr(v).filter(x => x && typeof x === 'object').slice(0, n), seen = new Set(), needs = {};
   for (const k of P.KEYS) { const n = Math.round(num(a.needs && a.needs[k])); if (n > 0) needs[k] = Math.min(5, n); }
   return { title: str(a.title, 80), one_line: str(a.one_line, 160), area: str(a.area, 24), what: str(a.what, 1200), seen: objs(a.seen, 8).map(s => ({ at: str(s.at, 8), what: str(s.what, 200) })), from_source: lines(a.from_source), filled_in: lines(a.filled_in), source_detail: Math.max(0, Math.min(100, num(a.source_detail))), level: Math.max(1, Math.min(10, num(a.level, 4))), level_why: str(a.level_why), first_steps: objs(a.first_steps, 4).filter(s => s.title).map(s => ({ title: str(s.title, 80), tech: str(s.tech, 30), do: str(s.do), hours: num(s.hours, 2) })), board: { pick: str(a.board && a.board.pick, 60), why: str(a.board && a.board.why) }, needs, hours: Math.max(1, Math.min(400, num(a.hours, 8))),
-    parts: objs(a.parts, 40).filter(p => p.name).map(p => { let k = slug(p.key || p.name); while (seen.has(k)) k += '-2'; seen.add(k); return { key: k, name: str(p.name, 90), spec: str(p.spec, 160), qty: Math.max(1, Math.min(200, Math.round(num(p.qty, 1)))), inr: Math.max(0, num(p.inr)), optional: p.optional === true, find: str(p.find || p.name, 60), ask: str(p.ask, 200) }; }),
+    parts: objs(a.parts, 40).filter(p => p.name).map(p => { let k = slug(p.key || p.name); while (seen.has(k)) k += '-2'; seen.add(k); return { key: k, name: str(p.name, 90), spec: str(p.spec, 160), qty: Math.max(1, Math.min(200, Math.round(num(p.qty, 1)))), inr: Math.max(0, num(p.inr)), optional: p.optional === true, find: str(p.find || p.name, 60), ask: str(p.ask, 200), ...(['post', 'swap', 'guess', 'you'].includes(p.from) ? { from: p.from } : {}), ...(p.at ? { at: str(p.at, 8) } : {}) }; }),
     swaps: objs(a.swaps, 8).map(s => ({ from: str(s.from, 90), to: str(s.to, 90), why: str(s.why, 200) })), tools: lines(a.tools, 8, 40), risk: { level: ['low', 'medium', 'high'].includes(a.risk && a.risk.level) ? a.risk.level : 'low', notes: lines(a.risk && a.risk.notes, 6) }, subjects: lines(a.subjects, 6, 80), learn: lines(a.learn, 8, 160), team: Math.max(1, Math.min(8, num(a.team, 1))), simpler: a.simpler && a.simpler.title ? { title: str(a.simpler.title, 90), how: str(a.simpler.how) } : null, steps_up: objs(a.steps_up, 4).filter(s => s.title).map(s => ({ title: str(s.title, 90), trains: lines(s.trains, 5, 20), why: str(s.why, 240) })) };
 }
 
@@ -68,17 +70,34 @@ export async function thumb(uid, id) {
   await patchIdea(uid, id, { ...(out || {}), thumbTry: num(it.thumbTry) + 1 }); return out ? out.thumbBy : 'none';
 }
 
-const NAMES = { model: '3D model', wiring: 'wiring', code: 'code', steps: 'steps' };
-export async function pack(uid, id, want) {
-  const it = (await readJSON('state/' + uid) || EMPTY).docs['ideas/' + id]?.d; if (!it || !it.a) return; const key = `pack/${uid}/${id}`, a = it.a, was = it.ver ? await nowOf(uid, id, it) : null, left = new Set(want), failed = []; let vers = {};
-  const tell = () => patchIdea(uid, id, { work: left.size ? { k: 'pack', left: [...left], stage: 'Preparing the ' + [...left].map(x => NAMES[x]).join(', '), at: Date.now() } : null, ...(left.size ? {} : { packed: Date.now(), packFail: failed.length ? failed : null, ...vers }) });
-  const put = p => change(key, v => ({ ...v, ...p }), {}), done = async k => { left.delete(k); if (!left.size && was) vers = await after(uid, id, was, `The app made the ${want.map(x => NAMES[x]).join(', ')} again`) || {}; await tell(); };
+const NAMES = { parts: 'parts list', model: '3D model', wiring: 'wiring', code: 'code', steps: 'steps' };
+// An answer is checked by the same rules the page shows. If it has faults the AI is told which, and the better answer is kept.
+async function better(go, faults, had) {
+  let best = had || await go(), bad = faults(best), tries = had ? 2 : 1;
+  while (tries-- && bad.length) try { const next = await go(best, bad), b = faults(next); if (b.length < bad.length) { best = next; bad = b; } } catch (e) { console.log('again', e.message); if (had && !tries && best === had) throw e; }
+  if (had && best === had) throw Object.assign(new Error('the AI could not fix it this time. Try again, or copy the problems and change it by hand'), { status: 500 }); return best;
+}
+const WORTH = ['level', 'budget', 'board'], tell = l => l.map(Check.line);
+export async function pack(uid, id, want, mend = false) {
+  const it = (await readJSON('state/' + uid) || EMPTY).docs['ideas/' + id]?.d; if (!it || !it.a) return; const key = `pack/${uid}/${id}`, was = it.ver ? await nowOf(uid, id, it) : null, left = new Set(want), failed = [], mine = x => ({ ...x, parts: arr(x.parts).map(p => (it.sure || {})[p.key] ? { ...p, from: 'you' } : p) }); let vers = {}, a = mine(it.a), had = mend ? (await readJSON(key) || {}).wiring : null;
+  const show = () => patchIdea(uid, id, { work: left.size ? { k: 'pack', left: [...left], stage: 'Preparing the ' + [...left].map(x => NAMES[x]).join(', '), at: Date.now() } : null, ...(left.size ? {} : { packed: Date.now(), packFail: failed.length ? failed : null, ...vers }) });
+  const put = p => change(key, v => ({ ...v, ...p }), {}), done = async k => { left.delete(k); if (!left.size && was) vers = await after(uid, id, was, mend ? 'The app fixed the problems it found' : `The app made the ${want.map(x => NAMES[x]).join(', ')} again`) || {}; await show(); };
   const step = async (k, fn) => { if (!left.has(k)) return; try { await put(await fn()); } catch (e) { console.log('pack', k, e.message); failed.push(k + ': ' + (e.status ? e.message : 'could not be made')); } await done(k); };
-  await tell();
+  await show();
+  await step('parts', async () => {
+    const bad = x => tell(Check.list(x).stop), next = await better(async (one, f) => { const { value } = await ask({ uid, prompt: P.parts(mine(one), f), max: 16000 }), n = tidy({ ...it.a, parts: arr(value.parts || value) }); if (n.parts.length < 2) throw new Error('empty'); return n; }, bad, it.a);
+    const shop = await prices(next.parts).catch(() => null); await patchIdea(uid, id, { a: next, ...(shop ? { shop } : {}) }); it.a = next; a = mine(next); had = null; return {};
+  });
   const three = step('model', async () => { const { value } = await ask({ uid, prompt: P.model(a), think: 'MEDIUM', max: 32000 }), m = P.tidyModel(value); if (m.parts.length < 4) throw new Error('empty'); return { model: m }; });
-  await step('wiring', async () => { const { value: w } = await ask({ uid, prompt: P.wiring(a), think: 'MEDIUM', max: 24000 }); if (!arr(w.parts).length) throw new Error('empty'); return { wiring: w, wires: [] }; });
+  await step('wiring', async () => {
+    const first = P.wiring(a), faults = w => { const r = Check.wiring(w); return tell(had ? [...r.stop, ...r.care.filter(f => WORTH.includes(f.id))] : r.stop); }; if (had && !faults(had).length) had = null;
+    const w = await better(async (one, f) => { const { value: v } = await ask({ uid, prompt: f ? P.mend(first, JSON.stringify(one), f) : first, think: 'MEDIUM', max: 24000 }); if (!arr(v.parts).length) throw new Error('empty'); return v; }, faults, had); return { wiring: w, wires: [] };
+  });
   const w = (await readJSON(key) || {}).wiring, board = w && w.board && w.board.ref;
   if (left.has('code') && !board) await done('code');
-  await Promise.all([three, step('code', async () => { const r = await ask({ uid, prompt: P.code(a, w), json: false, think: 'MEDIUM', max: 32000 }); if (r.cut) throw Object.assign(new Error('the code came out too long. Try the simpler version'), { status: 500 }); return { code: r.text.replace(/^\s*```[a-z+]*\n?/i, '').replace(/\n?```\s*$/, '') }; }), step('steps', async () => { const { value: s } = await ask({ uid, prompt: P.steps(a, w), max: 20000 }); const v = arr(s.steps || s); if (!v.length) throw new Error('empty'); return { steps: v, ticks: [] }; })]);
+  await Promise.all([three, step('code', async () => {
+    const first = P.code(a, w), faults = c => { const r = Check.wiring(w, c); return tell([...r.stop, ...r.care].filter(f => f.id === 'code')); };
+    return { code: await better(async (one, f) => { const r = await ask({ uid, prompt: f ? P.mend(first, one, f) : first, json: false, think: 'MEDIUM', max: 32000 }); if (r.cut) throw Object.assign(new Error('the code came out too long. Try the simpler version'), { status: 500 }); return r.text.replace(/^\s*```[a-z+]*\n?/i, '').replace(/\n?```\s*$/, ''); }, faults) };
+  }), step('steps', async () => { const { value: s } = await ask({ uid, prompt: P.steps(a, w), max: 20000 }); const v = arr(s.steps || s); if (!v.length) throw new Error('empty'); return { steps: v, ticks: [] }; })]);
 }
 export async function forget(uid, id) { const f = files(); await Promise.allSettled([data().delete(`pack/${uid}/${id}`), data().delete(`chat/${uid}/${id}`), data().delete(`vers/${uid}/${id}`), f.delete(`pic/${uid}/${id}`), f.delete(`thumb/${uid}/${id}`), f.delete(`page/${uid}/${id}`), ...Array.from({ length: 11 }, (_, i) => f.delete(`up/${uid}/${id}/${i}`))]); }

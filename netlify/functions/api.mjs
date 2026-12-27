@@ -71,9 +71,9 @@ const routes = {
     return json({ id, ...since(next, rev) });
   },
   async 'POST pack'({ s, b, url }) {
-    const st = await state(s), id = str(b.id, 48), it = st.docs['ideas/' + id]; if (!it || !it.d.a) throw oops(404, 'That project is not here any more.'); const want = arr(b.want).filter(k => ['model', 'wiring', 'code', 'steps'].includes(k)); if (!want.length) throw oops(400, 'Nothing to prepare.');
+    const st = await state(s), id = str(b.id, 48), it = st.docs['ideas/' + id]; if (!it || !it.d.a) throw oops(404, 'That project is not here any more.'); const want = arr(b.want).filter(k => ['parts', 'model', 'wiring', 'code', 'steps'].includes(k)); if (!want.length) throw oops(400, 'Nothing to prepare.');
     if (it.d.work && it.d.work.at > Date.now() - 9e5) return json(since(st, +b.rev || 0)); await count(s, 'pack');
-    const next = await change('state/' + s.uid, v => apply(v, [{ path: 'ideas/' + id, op: 'update', data: { packFail: null, work: { k: 'pack', left: want, stage: 'Starting', at: Date.now() } } }], true), EMPTY); await work(url, { job: 'pack', uid: s.uid, id, want }); return json(since(next, +b.rev || 0));
+    const next = await change('state/' + s.uid, v => apply(v, [{ path: 'ideas/' + id, op: 'update', data: { packFail: null, work: { k: 'pack', left: want, stage: 'Starting', at: Date.now() } } }], true), EMPTY); await work(url, { job: 'pack', uid: s.uid, id, want, mend: b.mend === true }); return json(since(next, +b.rev || 0));
   },
   async 'GET pack'({ s, q }) { await state(s); const id = str(q.get('id'), 48); if (!ID.test(id)) throw oops(400, 'Bad id'); const [p, c] = await Promise.all([readJSON(`pack/${s.uid}/${id}`), readJSON(`chat/${s.uid}/${id}`)]); return json({ pack: p || {}, chat: c ? c.turns : [] }); },
   async 'POST ticks'({ s, b }) { await state(s); const id = str(b.id, 48), ints = v => [...new Set(arr(v).filter(Number.isInteger))].slice(0, 200); if (!ID.test(id)) throw oops(400, 'Bad id'); await change(`pack/${s.uid}/${id}`, v => ({ ...v, ...(b.wires ? { wires: ints(b.wires) } : {}), ...(b.ticks ? { ticks: ints(b.ticks) } : {}) }), {}); return json({ ok: true }); },

@@ -6,6 +6,6 @@
   "author": "Swarit Khanang",
   "type": "module",
   "engines": { "node": ">=22" },
-  "scripts": { "test": "node test/make.mjs && node test/tinker.mjs", "test:all": "bash test/run.sh" },
+  "scripts": { "test": "node test/check.mjs && node test/mend.mjs && node test/make.mjs && node test/tinker.mjs", "test:all": "bash test/run.sh" },
   "dependencies": { "@google/genai": "^3.12.0", "@netlify/blobs": "^11.1.15", "@netlify/functions": "^7.1.1" }
 }

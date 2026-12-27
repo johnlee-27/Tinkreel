@@ -23,5 +23,5 @@ for k, v in d['docs'].items():
     if k in ('ideas/imy1un0slaecfm', 'ideas/imy1urlnxr35mi', 'ideas/imy1uumkgeu0et') and os.listdir(O + '/pics'): v['thumb'] = 1
     docs[k] = v
 shutil.copy(R + '/test/answer.txt', O + '/sample.txt') # a made-up answer from another AI, so the round trip can be tried inside the draft
-put('data.json', json.dumps([{'docs': docs, 'packOf': 'imy1urlnxr35mi', 'pack': d['pack']}], ensure_ascii=False))
+put('data.json', json.dumps([{'docs': docs, 'packOf': 'imy1urlnxr35mi', 'pack': d['pack'], 'example': json.load(open(R + '/draft/example.json'))}], ensure_ascii=False))
 n = [p for p in glob.glob(O + '/**', recursive=True) if os.path.isfile(p)]; print(len(n), 'files', sum(map(os.path.getsize, n)) // 1024, 'KB')
