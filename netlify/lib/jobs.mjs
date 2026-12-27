@@ -28,7 +28,7 @@ async function attach(list, own, site) {
   for (const g of list) {
     if (own || !site || (g.buf.length < 150000 && (small += g.buf.length) < 180000)) { out.push(picture(g)); continue; }
     const key = 'tmp/' + randomUUID(), ext = (g.type.split('/')[1] || 'bin').replace('jpeg', 'jpg').replace('quicktime', 'mov'); await files().set(key, new Blob([g.buf], { type: g.type })); temp.push(key);
-    out.push({ fileData: { mimeType: g.type, fileUri: `${site}/clip/${await sign({ clip: key, type: g.type, size: g.buf.length, exp: Date.now() + 6e5 })}.${ext}` } });
+    out.push({ fileData: { mimeType: g.type, fileUri: `${site}/clip/${await sign({ clip: key, type: g.type, size: g.buf.length, exp: Date.now() + 6e5 }, 'clip')}.${ext}` } });
   }
   return { out, clear: () => Promise.allSettled(temp.map(k => files().delete(k))) };
 }
@@ -39,7 +39,7 @@ export async function read(uid, id, site, plan) {
   const need = why => patchIdea(uid, id, { state: 'need', why, work: null });
   try {
     await stage(it.url ? 'Opening the post' : 'Reading what you added'); const k = await keys(uid);
-    const up = []; for (let i = 0; i < num(it.up); i++) { const f = await files().getWithMetadata(`up/${uid}/${id}/${i}`, { type: 'arrayBuffer' }); if (f) up.push({ type: f.metadata.type, buf: Buffer.from(f.data) }); }
+    const up = []; for (let i = 0; i < Math.min(11, num(it.up)); i++) { const f = await files().getWithMetadata(`up/${uid}/${id}/${i}`, { type: 'arrayBuffer' }); if (f) up.push({ type: f.metadata.type, buf: Buffer.from(f.data) }); }
     const post = it.url ? await openPost(it.url, k).catch(e => { console.log('open', e.message); return null; }) : null; let video = up.find(f => /^video\//.test(f.type)) || null; const shots = up.filter(f => /^image\//.test(f.type));
     if (!video && post && post.video) { await stage('Fetching the video'); video = await getVideo(post.video); }
     const pics = shots.slice(0, 10); if (post) for (const u of post.images.slice(0, video ? 1 : 5)) { const g = await getImage(u); if (g) pics.push({ ...g, post: true }); }
@@ -62,7 +62,7 @@ export async function read(uid, id, site, plan) {
 export async function thumb(uid, id, again) {
   const docs = (await readJSON('state/' + uid) || EMPTY).docs, own = docs['projects/' + id]?.d; if (own) return ownThumb(uid, id, own, again); const it = docs['ideas/' + id]?.d; if (!it || !it.a || (it.thumb && !again)) return 'kept'; let out = null;
   try {
-    const k = await keys(uid), up = []; for (let i = 0; i < num(it.up); i++) { const f = await files().getWithMetadata(`up/${uid}/${id}/${i}`, { type: 'arrayBuffer' }); if (f) up.push({ type: f.metadata.type, buf: Buffer.from(f.data) }); }
+    const k = await keys(uid), up = []; for (let i = 0; i < Math.min(11, num(it.up)); i++) { const f = await files().getWithMetadata(`up/${uid}/${id}/${i}`, { type: 'arrayBuffer' }); if (f) up.push({ type: f.metadata.type, buf: Buffer.from(f.data) }); }
     const post = it.url ? await openPost(it.url, k).catch(() => null) : null, pics = up.filter(f => /^image\//.test(f.type)); let video = up.find(f => /^video\//.test(f.type)) || null; if (!video && post && post.video) video = await getVideo(post.video);
     if (post && !video) for (const u of post.images.slice(0, 5)) { const g = await getImage(u); if (g) pics.push(g); }
     if (!pics.length && !video) { const c = await files().getWithMetadata(`pic/${uid}/${id}`, { type: 'arrayBuffer' }); if (c) pics.push({ type: c.metadata.type, buf: Buffer.from(c.data) }); }

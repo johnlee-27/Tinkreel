@@ -34,7 +34,7 @@ function draw(force) {
   Film.stop();
   if (r === 'gate') { closeIdea(); S.gate = id; const k = ['gate', id, !!S.recovery, !!S.start, S.hello && S.hello.join, S.peek && S.peek.id, S.invite].join(); if (where !== k) { where = k; $('gate').innerHTML = gateView(); const f = $('gate').querySelector('input'); if (f && matchMedia('(hover:hover)').matches) f.focus(); } return; }
   if (!force && typing()) { dirty = true; return; } dirty = false; document.body.dataset.page = r; frame(r);
-  if (r === 'idea') openIdea(id); else closeIdea(); if (r === 'settings') { loadConf(); loadShare(); }
+  if (r === 'idea') openIdea(id); else closeIdea(); if (r === 'settings') { loadConf(); loadShare(); loadCopy(); }
   const html = r === 'idea' ? ideaView(id) : /^(post|share|u)$/.test(r) ? social(r, id) : PAGES[r][1](), key = r + (id || ''); const m3 = r === 'idea' ? Made.stage() : null, want3 = m3 && S.stage !== 'page' && (S.stage === '3d' || S.tab === 'model' || S.tab === 'pcb'); if (v3 && (!want3 || v3.model !== m3)) drop3d();
   if (where !== key) { where = key; view.innerHTML = html; } else { const t = document.createElement('main'); t.innerHTML = html; t.id = 'view'; morph(view, t); }
   if (typeof Safety !== 'undefined' && Safety.on) Safety.draw(); if (r === 'idea') ownPic(id);
@@ -139,6 +139,7 @@ const moveTo = (id, k) => { const it = S.ideas.get(id), v = verdict({ ...it, tie
 async function loadShare() { if (!Net.me || Net.me.owner || S.share || S.sharing) return; S.sharing = true; try { S.share = await Net.call('share'); } catch {} S.sharing = false; render(); }
 // Someone opened a link to a post before logging in: show them what it is about.
 async function taste(id) { if (S.peek && S.peek.id === id) return; try { S.peek = await Net.call('peek?id=' + encodeURIComponent(id)); where = ''; render(true); } catch {} }
+async function loadCopy() { if (!Net.me || S.copy) return; S.copy = {}; try { S.copy = await Net.call('lastcopy'); render(); } catch { S.copy = null; } }
 async function loadConf() { if (!Net.me || !Net.me.owner || S.conf || S.confing) return; S.confing = true; try { S.conf = await Net.call('settings'); } catch {} S.confing = false; render(); }
 
 const acts = {
@@ -166,10 +167,12 @@ const acts = {
   tkBack(b) { const id = openId; tryIt(async () => { const r = await Net.call('version', { id, use: +b.dataset.v, rev: Net.rev }); packKey = ''; Net.merge(r); if (openId !== id) return; S.tk.vers = r.vers; drop3d(); say(`Back on version ${r.vers.cur}.`); }, 'tk'); }, async tkSample() { S.tk.paste = await (await fetch('sample.txt')).text(); render(true); say('This is what an AI could send back. Press See what changes.'); },
   join(b) { const k = b.dataset.k; tryIt(async () => { S.conf = await Net.call('settings', { join: k }); say({ open: 'Anyone can make an account now.', invite: 'Only people with your link can make an account now.', closed: 'Nobody new can make an account now.' }[k]); render(true); }); }, joinCopy() { copy(inviteLink(S.conf.invite)); }, joinNew() { tryIt(async () => { S.conf = await Net.call('settings', { newInvite: true }); say('New link made. The old one stopped working.'); render(true); }); },
   crPeople0() { tryIt(async () => { await part('community'); await part('profile'); S.crewReady = true; acts.crPeople(); }); },
-  look(b) { Look.set(b.dataset.k); looks(); render(true); }, closing() { S.closing = !S.closing; render(true); }, async install() { const p = S.install; if (!p) return; p.prompt(); await p.userChoice; S.install = null; render(true); },
+  look(b) { Look.set(b.dataset.k); looks(); render(true); }, closing() { S.closing = !S.closing; render(true); }, goBack() { if (S.sure !== 'back') { S.sure = 'back'; return render(true); } S.sure = null; tryIt(async () => { await Net.settle(); Net.merge(await Net.call('back', { rev: Net.rev })); packs.clear(); say('Your projects are back as they were in the last copy.'); render(true); }); }, async install() { const p = S.install; if (!p) return; p.prompt(); await p.userChoice; S.install = null; render(true); },
   async logout() { if (Net.waiting && !confirm('Some changes have not gone up yet. Log out anyway?')) return; try { await Net.call('logout', {}); } catch { return say('Connect to the internet to log out.', true); } await leave(); }
 };
-async function leave() { await Net.wipe(); packs.clear(); tickQ = {}; keepTicks(); if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage('forget'); S.ideas.clear(); S.built.clear(); S.pings.clear(); S.me = { ...ME0 }; S.box = {}; S.conf = S.share = S.people = S.newCode = S.peek = S.start = null; if (S.crewReady) Crew.forget(); S.next = ''; where = ''; go('login'); }
+// Whoever logs in next on this device must not find anything of the person before.
+async function empty() { packs.clear(); tickQ = {}; keepTicks(); if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage('forget'); S.ideas.clear(); S.built.clear(); S.pings.clear(); S.me = { ...ME0 }; S.box = {}; S.conf = S.share = S.people = S.newCode = S.peek = S.start = S.copy = null; if (S.crewReady) Crew.forget(); where = ''; }
+async function leave() { await Net.wipe(); await empty(); S.next = ''; go('login'); }
 $('app').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && acts[b.dataset.act]) acts[b.dataset.act](b); }); $('more').addEventListener('click', e => { const b = e.target.closest('[data-act]'); $('more').close(); if (b && acts[b.dataset.act]) acts[b.dataset.act](b); });
 view.addEventListener('keydown', e => { const p = e.target.closest && e.target.closest('g.pin'); if (p && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); acts.pin(p); } });
 $('bell').onclick = () => { const p = $('pop'); p.hidden = !p.hidden; $('bell').setAttribute('aria-expanded', !p.hidden); };
@@ -243,7 +246,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) setT
 (async () => {
   document.querySelectorAll('.logo').forEach(a => a.insertAdjacentHTML('afterbegin', bot('happy')));
   const q = new URLSearchParams(location.search); if (q.has('url') || q.has('text') || q.has('title')) { const t = [q.get('url'), q.get('text'), q.get('title')].filter(Boolean).join('\n'), u = links(t); try { sessionStorage.setItem('share', (u.length ? u : [t]).join(' ')); } catch {} history.replaceState(null, '', '/#dash'); }
-  Net.on(() => { lookForAlerts(); render(); }, () => { S.next = location.hash; where = ''; render(true); }, (tmp, v) => { if (v.dup) say('One of the links you saved offline was already here.'); });
+  Net.on(() => { lookForAlerts(); render(); }, () => { empty(); S.next = location.hash; render(true); }, (tmp, v) => { if (v.dup) say('One of the links you saved offline was already here.'); });
   const kept = await Net.wake(); if (kept && !location.hash) history.replaceState(null, '', '#dash'); if (kept || !location.hash || location.hash === '#home') { booted = true; render(true); if (kept) shared(); }
   try { S.hello = await Net.call('hello'); if (S.hello.me) { await Net.enter(S.hello.me); if (!location.hash) history.replaceState(null, '', '#dash'); } else if (Net.me) await Net.wipe(); } catch { S.hello = S.hello || {}; }
   const first = !booted; booted = true; render(true); if (Net.me && Net.fresh) lookForAlerts(); if (first || !kept) shared(); sendTicks(); pictures(); carryOn();

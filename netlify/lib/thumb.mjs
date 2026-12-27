@@ -4,9 +4,11 @@ import { execFile } from 'node:child_process'; import { promisify } from 'node:u
 import { files } from './store.mjs';
 import { ask, draw, picture } from './ai.mjs';
 const run = promisify(execFile); let tool = null;
+// It opens files other people sent, so it gets no network, none of the server's settings, and a time limit.
+const ALONE = { timeout: 60000, maxBuffer: 1e6, env: { PATH: '/usr/bin:/bin' }, killSignal: 'SIGKILL' };
 async function ffmpeg(args) {
   if (!tool) { const from = [process.env.FFMPEG, join(process.env.LAMBDA_TASK_ROOT || '/var/task', 'netlify/bin/ffmpeg'), join(process.cwd(), 'netlify/bin/ffmpeg')].find(p => p && existsSync(p)); if (!from) throw new Error('no ffmpeg'); const to = join(tmpdir(), 'rtb-ffmpeg'); if (!existsSync(to)) await copyFile(from, to); await chmod(to, 0o755); tool = to; }
-  return run(tool, ['-v', 'error', '-y', ...args], { timeout: 60000, maxBuffer: 1e6 });
+  return run(tool, ['-v', 'error', '-y', '-protocol_whitelist', 'file', ...args], ALONE);
 }
 const ext = t => /png/.test(t) ? 'png' : /webp/.test(t) ? 'webp' : /webm/.test(t) ? 'webm' : /quicktime/.test(t) ? 'mov' : /video/.test(t) ? 'mp4' : 'jpg';
 const about = a => `${a.title}: ${a.one_line}. ${String(a.what || '').slice(0, 400)}`;
@@ -28,7 +30,7 @@ export async function makeThumb({ uid, id, a, video, secs, pics = [], make = tru
   try {
     let list = [], full = null, spare = null;
     if (video) try {
-      const src = at('in.' + ext(video.type)); await writeFile(src, video.buf); let len = secs || 0; if (!len) { const e = await run(tool || (await ffmpeg(['-version']), tool), ['-i', src]).catch(x => x); const m = /Duration: (\d+):(\d+):([\d.]+)/.exec(e.stderr || ''); len = m ? +m[1] * 3600 + +m[2] * 60 + +m[3] : 20; }
+      const src = at('in.' + ext(video.type)); await writeFile(src, video.buf); let len = secs || 0; if (!len) { const e = await run(tool || (await ffmpeg(['-version']), tool), ['-protocol_whitelist', 'file', '-i', src], ALONE).catch(x => x); const m = /Duration: (\d+):(\d+):([\d.]+)/.exec(e.stderr || ''); len = m ? +m[1] * 3600 + +m[2] * 60 + +m[3] : 20; }
       const n = Math.min(18, Math.max(4, Math.round(len / 1.4))), step = len / n; await ffmpeg(['-i', src, '-vf', `fps=1/${step.toFixed(3)}`, '-frames:v', String(n), '-q:v', '2', at('b%02d.jpg')]); await ffmpeg(['-i', at('b%02d.jpg'), '-vf', 'scale=300:-2', '-q:v', '5', at('f%02d.jpg')]);
       for (const f of (await readdir(dir)).filter(x => /^f\d+\.jpg$/.test(x)).sort()) list.push({ type: 'image/jpeg', buf: await readFile(at(f)) }); full = async i => at(`b${String(i + 1).padStart(2, '0')}.jpg`);
     } catch (e) { console.log('frames', e.message.slice(0, 200)); list = []; full = null; }

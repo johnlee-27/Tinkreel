@@ -5,9 +5,9 @@ cd "$(dirname "$0")/.."; DATA=${TINKREEL_DATA:-test/sample.json}; H='content-typ
 [ -f /tmp/serve.pid ] && kill "$(cat /tmp/serve.pid)" 2>/dev/null; sleep .3
 node test/serve.mjs "$DATA" > /tmp/serve.log 2>&1 & echo $! > /tmp/serve.pid; sleep 1.5
 python3 - "$DATA" <<'P'
-import json, sys; docs = json.load(open(sys.argv[1]))['docs']; [v.pop('cover', None) for v in docs.values()]; json.dump({'code': 'test-code', 'docs': docs}, open('/tmp/sd4.json', 'w'))
+import json, sys; docs = json.load(open(sys.argv[1]))['docs']; [v.pop('cover', None) for v in docs.values()]; json.dump({'docs': docs}, open('/tmp/sd4.json', 'w'))
 P
-curl -s -H "$H" -d @/tmp/sd4.json $S/seed | head -c 20; curl -s localhost:8787/test/pack; rm -f /tmp/cj
+curl -s -H "$H" -d @/tmp/sd4.json localhost:8787/test/seed > /dev/null; curl -s localhost:8787/test/pack; rm -f /tmp/cj
 curl -s -c /tmp/cj -H "$H" -d '{"name":"Swarit","email":"test@example.com","password":"lamington1","code":"test-code"}' $S/signup | head -c 40
 curl -s -b /tmp/cj -H "$H" -d '{}' $S/thumbs; sleep "${1:-22}"
 curl -s -b /tmp/cj "$S/state?rev=0" | python3 -c "

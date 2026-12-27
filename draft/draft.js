@@ -115,7 +115,7 @@ window.DRAFT = (() => {
     if (p === 'ticks') { const { id, ...t } = body; put('ticks-' + id, JSON.stringify({ ...JSON.parse(get('ticks-' + id) || '{}'), ...t })); return {}; }
     if (p === 'page') { put('page', body.html); const k = 'ideas/' + body.id, v = { ...d.docs[k] }; if (body.html) v.page = Date.now(); else delete v.page; d.docs[k] = v; d.rev++; keep(d); return { rev: d.rev, docs: { [k]: v }, gone: [] }; }
     if (p === 'thumbs') return { ids: [] }; if (p === 'resume') return same; if (p === 'settings') { if (body) { if (body.join) put('join', body.join); else if (body.newInvite) put('inv', Math.random().toString(36).slice(2, 10)); else no('Keys are added on the live site only.'); } return { gemini: false, apify: false, join: mode(), invite: inv(), used: 0.1, max: 0.85 }; }
-    if (p === 'share') { if (body) no('Keys are added on the live site only.'); return { key: false, left: 100, plans: true }; } if (p === 'recover' || p === 'password') no('Passwords live on the real site. Go back and press Log in.');
+    if (p === 'share') { if (body) no('Keys are added on the live site only.'); return { key: false, left: 100, plans: true }; } if (p === 'lastcopy') return { at: Date.now() - 6e7 }; if (p === 'back') no('Copies are made on the real site. Nothing was changed here.'); if (p === 'recover' || p === 'password') no('Passwords live on the real site. Go back and press Log in.');
     no();
   }
   // The scroll story: its first picture on its own, the rest in one file per colour set.

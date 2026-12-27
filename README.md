@@ -35,6 +35,12 @@ A profile shows up to three projects, up to five skills and whether the person w
 
 Everyone has a private bench. Emails are never shown, and a contact only goes to people in the same team. It is kept to one campus for now, so only people with the owner's link can sign up. The owner can open it to anyone, or close it.
 
+## Kept safe
+
+Passwords are stored only as slow, salted hashes. Guessing locks out after eight tries, even when they all arrive at once. Nobody can read or change another person's bench, and links, files and plans from strangers are treated as harmful until checked. Projects are copied every night, so a mistake can be undone.
+
+`npm test` attacks the server in 150 ways each time, from guessed passwords to files that pretend to be videos.
+
 ## Get your own circuit board
 
 Every wiring diagram becomes a real two-layer board. You see it from both sides and in 3D.
@@ -103,8 +109,9 @@ The app is plain HTML, CSS and JavaScript with no build step. Netlify Functions 
 | `public/js/tinker.js` | Exports a project and reads a changed one back |
 | `public/js/community.js`, `profile.js` | Posts, teams and messages, and the profile of each person |
 | `public/js/levels.js` | Branches, skills and team roles. The server uses the same file |
-| `netlify/functions/` | `api` answers the app, `work` does the slow jobs, `clip` hands the AI one video at a time |
+| `netlify/functions/` | `api` answers the app, `door` guards logging in, `nightly` starts the copies, `work` does the slow jobs, `clip` hands the AI one video at a time |
 | `netlify/lib/crew.mjs`, `profile.mjs` | The rules of the community: who can do what, and who sees what |
+| `netlify/lib/auth.mjs`, `backup.mjs` | Accounts, locking out guesses, and the nightly copies |
 | `netlify/lib/` | Reads posts, asks the AI, checks prices, and stores everything in Netlify Blobs |
 | `test/` | Every check, with a few sample projects. `npm run test:all` also clicks through every page, and needs Google Chrome, Python and `pip install playwright` |
 | `tools/` | Release script, draft builder, and the scripts that draw the robot, the icons and these pictures |
