@@ -8,6 +8,11 @@ const route = () => { const h = location.hash.slice(1); if (h.startsWith('idea-'
 const go = h => { if (location.hash === '#' + h) render(true); else location.hash = h; };
 const typing = () => { const e = document.activeElement; return e && view.contains(e) && /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) && !/checkbox|range|search/.test(e.type); };
 
+// What only a project page needs: the checks, the 3D view, other versions, files and boards. It comes along just after the
+// first page is drawn, so logging in or signing up on a slow phone does not wait for it.
+let kitP = null; const KIT = ['check', 'viewer', 'share3d', 'tinker', 'made', 'proof'];
+const kit = () => kitP ||= (typeof Proof === 'undefined' ? Promise.all(KIT.map(n => part(n, true))) : Promise.resolve()).then(() => { for (const [k, f] of Object.entries({ ...Made.acts, ...Proof.acts })) if (!Object.hasOwn(acts, k)) acts[k] = f; S.kit = true; S.noKit = false; if (route()[0] === 'idea') render(true); }, () => { setTimeout(() => { kitP = null; if (S.noKit && navigator.onLine && route()[0] === 'idea') kit(); }, 5000); S.noKit = true; if (route()[0] === 'idea') render(true); });
+
 // ---------- drawing the page ----------
 // Only what changed is touched, so pictures don't flicker and nothing loses its place.
 const own = n => n._own, keyOf = n => n.nodeType === 1 ? n.id || n.dataset.id || n.getAttribute('href') || '' : '';
@@ -29,19 +34,20 @@ function render(force) { askForce ||= !!force; if (!asked) asked = requestAnimat
 function draw(force) {
   let [r, id] = route(); const me = Net.me; if (!booted) return;
   if (me && (r === 'gate' && !S.recovery && !S.start)) { history.replaceState(null, '', '#dash'); r = 'dash'; } if (!me && r !== 'home' && r !== 'gate') { S.next = location.hash; const up = S.code || (r === 'post' && S.hello && S.hello.join === 'open'); if (r === 'post') taste(id); history.replaceState(null, '', up ? '#signup' : '#login'); r = 'gate'; id = up ? 'signup' : 'login'; } if (S.recovery || S.start) r = 'gate';
-  $('home').hidden = r !== 'home'; $('login').hidden = r !== 'gate'; $('app').hidden = r === 'home' || r === 'gate';
+  document.documentElement.classList.remove('front'); $('home').hidden = r !== 'home'; $('login').hidden = r !== 'gate'; $('app').hidden = r === 'home' || r === 'gate';
   if (r === 'home') { closeIdea(); if (!S.demo) { S.demo = 1; demo('verdict'); $('demoChip').innerHTML = chipFig({ now: 2, sel: 2, count: { 2: 2, 4: 3, 6: 1 }, still: true }); $('demoPost').innerHTML = demoPost(); } $('navIn').textContent = me ? 'Open my bench' : 'Log in'; document.querySelectorAll('[data-in]').forEach(a => a.textContent = me ? 'Open my bench' : 'Get started'); where = 'home'; return Film.start(); }
   Film.stop();
   if (r === 'gate') { closeIdea(); S.gate = id; const k = ['gate', id, !!S.recovery, !!S.start, S.hello && S.hello.join, S.peek && S.peek.id, S.invite].join(); if (where !== k) { where = k; $('gate').innerHTML = gateView(); const f = $('gate').querySelector('input'); if (f && matchMedia('(hover:hover)').matches) f.focus(); } return; }
   if (!force && typing()) { dirty = true; return; } dirty = false; document.body.dataset.page = r; frame(r);
+  const early = r === 'idea' && !S.kit; if (me && !S.kit) early ? kit() : setTimeout(kit, 400);
   if (r === 'idea') openIdea(id); else closeIdea(); if (r === 'settings') { loadConf(); loadShare(); loadCopy(); }
-  const html = r === 'idea' ? ideaView(id) : /^(post|share|u)$/.test(r) ? social(r, id) : PAGES[r][1](), key = r + (id || ''); const m3 = r === 'idea' ? Made.stage() : null, want3 = m3 && S.stage !== 'page' && (S.stage === '3d' || S.tab === 'model' || S.tab === 'pcb'); if (v3 && (!want3 || v3.model !== m3)) drop3d();
+  const html = early ? `<div class="card empty big">${bot(S.noKit ? 'sad' : 'busy')}<div><h3>${S.noKit ? 'Projects need a connection the first time' : 'Opening the project'}</h3><p class="soft">${S.noKit ? 'Try again when you are online.' : 'One moment.'}</p></div></div>` : r === 'idea' ? ideaView(id) : /^(post|share|u)$/.test(r) ? social(r, id) : PAGES[r][1](), key = r + (id || '') + (early ? '.' : ''); const m3 = r === 'idea' && !early ? Made.stage() : null, want3 = m3 && S.stage !== 'page' && (S.stage === '3d' || S.tab === 'model' || S.tab === 'pcb'); if (v3 && (!want3 || v3.model !== m3)) drop3d();
   if (where !== key) { where = key; view.innerHTML = html; } else { const t = document.createElement('main'); t.innerHTML = html; t.id = 'view'; morph(view, t); }
-  if (typeof Safety !== 'undefined' && Safety.on) Safety.draw(); if (r === 'idea') ownPic(id);
+  if (typeof Safety !== 'undefined' && Safety.on) Safety.draw(); if (r === 'idea' && !early) ownPic(id);
   const slot = $('slot3d'); if (slot && want3 && !v3) show3d(slot); else if (v3 && slot && v3.el.parentNode !== slot) slot.append(v3.el);
 }
 // Files that are only needed once a button is pressed.
-const parts1 = {}, part = n => parts1[n] ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = `js/${n}.js`; s.onload = ok; s.onerror = () => { s.remove(); delete parts1[n]; no(new Error('net')); }; document.head.append(s); });
+const parts1 = {}, part = (n, queue) => parts1[n] ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = `js/${n}.js`; if (queue) s.async = false; s.onload = ok; s.onerror = () => { s.remove(); delete parts1[n]; no(new Error('net')); }; document.head.append(s); });
 // ---------- the picture ----------
 const sendPic = (id, image, by) => Net.call('thumb', { id, image, ...(by ? { by } : {}), rev: Net.rev }).then(Net.merge);
 const tried = new Set(); // no picture could be found or made: the project's own 3D model stands in for it
@@ -143,7 +149,6 @@ async function loadCopy() { if (!Net.me || S.copy) return; S.copy = {}; try { S.
 async function loadConf() { if (!Net.me || !Net.me.owner || S.conf || S.confing) return; S.confing = true; try { S.conf = await Net.call('settings'); } catch {} S.confing = false; render(); }
 
 const acts = {
-  ...Made.acts, ...Proof.acts,
   add: openSheet, more(b) { if (b.closest('#edge')) { $('more').showModal(); return; } S.more = !S.more; render(true); }, paste() { if (innerWidth < 760) return openSheet(); scrollTo({ top: 0 }); $('link').focus({ preventScroll: true }); },
   pin(b) { S.pin = +b.dataset.n; render(true); }, ping(b) { const id = b.dataset.id, p = S.pings.get(id); if (!p) return; Net.push([{ path: 'pings/' + id, op: 'update', data: { read: true } }]); shut(); go(p.idea ? 'idea-' + p.idea : p.post ? 'post-' + p.post : p.person ? 'u-' + p.person : p.go || 'dash'); }, readAll() { Net.push([...S.pings].filter(([, p]) => !p.read).map(([id]) => ({ path: 'pings/' + id, op: 'update', data: { read: true } }))); render(true); },
   only(b) { S.only = b.dataset.k; render(true); }, tier(b) { moveTo(openId, b.dataset.k); }, flip() { S.stage = S.stage === '3d' ? '' : '3d'; render(true); }, tinker() { acts.tab({ dataset: { tab: 'tinker' } }); requestAnimationFrame(() => requestAnimationFrame(() => { const t = view.querySelector('.tabs'); if (t) t.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' }); })); }, tab(b) { S.tab = b.dataset.tab; if (S.tab === 'tinker') loadVers(); if (S.stage === 'page') S.stage = ''; render(true); requestAnimationFrame(() => requestAnimationFrame(() => { const t = view.querySelector('.tabs'); if (t && t.getBoundingClientRect().top < 70) t.scrollIntoView({ block: 'start' }); const on = t && t.querySelector('[aria-selected=true]'); if (on) t.scrollTo({ left: on.offsetLeft - 40 }); })); },
@@ -247,7 +252,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) setT
   document.querySelectorAll('.logo').forEach(a => a.insertAdjacentHTML('afterbegin', bot('happy')));
   const q = new URLSearchParams(location.search); if (q.has('url') || q.has('text') || q.has('title')) { const t = [q.get('url'), q.get('text'), q.get('title')].filter(Boolean).join('\n'), u = links(t); try { sessionStorage.setItem('share', (u.length ? u : [t]).join(' ')); } catch {} history.replaceState(null, '', '/#dash'); }
   Net.on(() => { lookForAlerts(); render(); }, () => { empty(); S.next = location.hash; render(true); }, (tmp, v) => { if (v.dup) say('One of the links you saved offline was already here.'); });
-  const kept = await Net.wake(); if (kept && !location.hash) history.replaceState(null, '', '#dash'); if (kept || !location.hash || location.hash === '#home') { booted = true; render(true); if (kept) shared(); }
+  const kept = await Net.wake(); if (kept && !location.hash) history.replaceState(null, '', '#dash'); if (/^#join-/.test(location.hash)) S.hello = { join: 'invite' }; if (kept || /^(#(home|login|forgot|join-.+))?$/.test(location.hash)) { booted = true; render(true); if (kept) shared(); }
   try { S.hello = await Net.call('hello'); if (S.hello.me) { await Net.enter(S.hello.me); if (!location.hash) history.replaceState(null, '', '#dash'); } else if (Net.me) await Net.wipe(); } catch { S.hello = S.hello || {}; }
   const first = !booted; booted = true; render(true); if (Net.me && Net.fresh) lookForAlerts(); if (first || !kept) shared(); sendTicks(); pictures(); carryOn();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});

@@ -1,6 +1,5 @@
 // Asking the model. Uses the owner's own Gemini key when there is one, otherwise Netlify's AI Gateway,
 // and steps down to a lighter model when the first one is busy or out of free requests.
-import { GoogleGenAI } from '@google/genai';
 import { change, readJSON, writeJSON } from './store.mjs';
 import { oops, unseal } from './auth.mjs';
 
@@ -25,7 +24,9 @@ async function mayUse(uid) { const k = await keys(uid); if (k.gemini) return k.g
 export async function keys(uid) { const c = await conf(), get = async (e, k) => process.env[e] || (c[k] ? await unseal(c[k]).catch(() => '') : ''); const mine = uid && await readJSON('key/' + uid), own = mine && mine.gemini ? await unseal(mine.gemini).catch(() => '') : ''; return { gemini: own || await get('RTB_GEMINI_KEY', 'gemini'), apify: await get('APIFY_TOKEN', 'apify') }; }
 
 let fake = null; export const useFakeAI = f => { fake = f; };
-function client(key, apiVersion) {
+// The library is big, so it is only opened when something is really asked. Everything else answers sooner.
+async function client(key, apiVersion) {
+  const { GoogleGenAI } = await import('@google/genai');
   if (key) return new GoogleGenAI({ apiKey: key, vertexai: false, apiVersion, httpOptions: { baseUrl: 'https://generativelanguage.googleapis.com' } });
   if (!process.env.GEMINI_API_KEY) throw oops(503, 'The AI is not ready yet. Try again in a minute, or add a free Gemini key in Settings.', 'noai'); return new GoogleGenAI({ vertexai: false, apiVersion });
 }
@@ -47,7 +48,7 @@ export async function ask({ uid, prompt, media = [], json = true, light = false,
   for (const model of light ? LIGHT : BEST(!!k)) for (let w = way, again = 0; w < WAYS.length && tries < 9;) {
     const W = WAYS[w], config = { maxOutputTokens: max, temperature: json ? .4 : .5, ...(json && W.mime ? { responseMimeType: 'application/json' } : {}), ...(think && W.think ? { thinkingConfig: { thinkingLevel: think } } : {}) }; tries++;
     try {
-      const ai = client(k, W.v); let text = '', m = {}, stop = ''; sent = false;
+      const ai = await client(k, W.v); let text = '', m = {}, stop = ''; sent = false;
       if (onText) { for await (const c of await ai.models.generateContentStream({ model, contents, config })) { if (c.text) { sent = true; text += c.text; onText(c.text, text); } m = c.usageMetadata || m; stop = (c.candidates && c.candidates[0] && c.candidates[0].finishReason) || stop; } }
       else { const r = await ai.models.generateContent({ model, contents, config }); text = r.text || ''; m = r.usageMetadata || {}; stop = (r.candidates && r.candidates[0] && r.candidates[0].finishReason) || ''; }
       way = w; await spend(uid, model, m, !!k);
@@ -65,7 +66,7 @@ export async function ask({ uid, prompt, media = [], json = true, light = false,
 export async function draw({ uid, prompt, ref }) {
   if (fake) return fake({ prompt, image: true, ref }); const k = await mayUse(uid); if (!process.env.GEMINI_API_KEY && !k) throw oops(503, 'No AI for pictures.', 'noai'); let last; if (process.env.GEMINI_API_KEY && (await leftFor({ uid })).usd < .045 && !k) throw oops(402, 'Not enough of the free AI is left for a picture.', 'spent');
   for (const [own, model] of [...(process.env.GEMINI_API_KEY ? [['', 'gemini-3.1-flash-lite-image'], ['', 'gemini-2.5-flash-image']] : []), ...(k ? [[k, 'gemini-2.5-flash-image']] : [])]) try {
-    const r = await client(own, 'v1beta').models.generateContent({ model, contents: [{ role: 'user', parts: [...(ref ? [picture(ref)] : []), { text: prompt }] }], config: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: '4:3' } } }); await spend(uid, model, r.usageMetadata || {}, !!own);
+    const r = await (await client(own, 'v1beta')).models.generateContent({ model, contents: [{ role: 'user', parts: [...(ref ? [picture(ref)] : []), { text: prompt }] }], config: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: '4:3' } } }); await spend(uid, model, r.usageMetadata || {}, !!own);
     const d = (r.candidates?.[0]?.content?.parts || []).find(p => p.inlineData && p.inlineData.data); if (d) return { type: d.inlineData.mimeType || 'image/png', buf: Buffer.from(d.inlineData.data, 'base64') }; last = new Error('no image');
   } catch (e) { last = e; console.log('draw', model, String(e.message).slice(0, 300)); }
   throw last;

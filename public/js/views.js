@@ -196,7 +196,7 @@ const redo = k => `<button class="line" data-act="redo" data-what="${k}">Make it
 function wiringTab() {
   const w = S.pack.wiring; if (!w) return '';
   const c = cleanWiring(w), done = new Set(arr(S.pack.wires)), nm = r => { const p = c.parts.find(x => x.ref === r); return p ? p.name + (c.parts.some(x => x !== p && x.name === p.name) ? ` (${p.value || p.ref})` : '') : c.board && c.board.ref === r ? c.board.name : r; };
-  const P = Proof.wiring(S.ideas.get(openId)), dg = `<div class="card dg paper" id="dg">${drawWiring(w)}</div>`, tips = c.notes.length ? `<section class="card wtips"><h3>Tips</h3><ul>${list(c.notes)}</ul></section>` : '';
+  const P = Proof.wiring(S.ideas.get(openId)), dg = `<div class="card dg paper" id="dg" tabindex="0" role="group" aria-label="Wiring diagram">${drawWiring(w)}</div>`, tips = c.notes.length ? `<section class="card wtips"><h3>Tips</h3><ul>${list(c.notes)}</ul></section>` : '';
   return `${P.bad ? P.top + dg : dg + P.top}${P.power}${tips}
   <section class="card wires"><h3>Connect these</h3><div>${c.nets.map((n, i) => `<label class="ck"><input type="checkbox" data-wire="${i}" id="wire${i}" ${done.has(i) ? 'checked' : ''}><span><b><i class="dot" style="background:${n.colour.startsWith('var') ? 'var(--ink)' : n.colour}"></i>${esc(n.name)}</b><small>${n.pins.map(p => { const [r, q] = split(p); return esc(`${nm(r)} ${q}`); }).join(' to ')}</small></span></label>`).join('')}</div></section><div class="acts"><button class="line" data-act="svg">Download diagram</button>${redo('wiring')}</div>`;
 }

@@ -23,13 +23,15 @@ export async function change(key, fn, empty = {}) {
   throw Object.assign(new Error('busy'), { status: 503 });
 }
 
-// One random secret for the whole site, made on first use and kept on the server only.
+// One random secret for the whole site, made on first use and kept on the server only. It was changed once: releases from
+// before the security update only know the first one, so nothing they sign counts here, and nothing signed here counts there.
 let secretP = null;
 export const secret = () => secretP ||= (async () => {
-  const s = await data().get('app/secret'); if (s) return s;
-  const mine = randomBytes(48).toString('base64url'); const { modified } = await data().set('app/secret', mine, { onlyIfNew: true });
-  return modified ? mine : data().get('app/secret');
+  const s = await data().get('app/secret2'); if (s) return s;
+  const mine = randomBytes(48).toString('base64url'); const { modified } = await data().set('app/secret2', mine, { onlyIfNew: true });
+  return modified ? mine : data().get('app/secret2');
 })().catch(e => { secretP = null; throw e; });
+export const firstSecret = () => data().get('app/secret');
 
 // ---------- a person's record: { rev, sv, docs: { path: { r, d } }, gone: { path: rev } } ----------
 export const EMPTY = { rev: 0, sv: 1, docs: {}, gone: {} };

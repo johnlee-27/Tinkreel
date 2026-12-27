@@ -9,6 +9,7 @@ for f in glob.glob(P + '/js/*.js'):
 shutil.copy(P + '/viewer.css', O); s = open(P + '/style.css').read().replace('url(/fonts/', 'url(fonts/'); put('style.css', s); shutil.copy(R + '/draft/draft.js', O)
 h = open(P + '/index.html').read(); h = re.sub(r'<link rel="(manifest|apple-touch-icon|icon)"[^>]*>\n', '', h); h = re.sub(r'<meta name="(robots|apple-mobile-web-app-title|description)"[^>]*>\n', '', h)
 h = h.replace('<title>Tinkreel</title>', '<title>Tinkreel draft</title>\n<meta name="claude:search" content="A draft copy of Tinkreel, a website that turns a saved hardware reel into a build plan with parts, wiring, code, steps, 3D print files and a circuit board. Front page, sign-up, login, and an app with home, projects, a community for finding teammates, profiles, roadmap, shopping, built, kit and settings pages. Soft colours, a small white robot, light and dark. Changes made here stay in this browser.">')
+h = h.replace('<script src="/js/draw.js"', ''.join(f'<script src="/js/{n}.js" defer></script>' for n in ('check', 'viewer', 'share3d', 'tinker', 'made', 'proof')) + '<script src="/js/draw.js"', 1)
 h = h.replace('href="/', 'href="').replace('src="/js', 'src="js').replace('<script src="js/theme.js"></script>', '<script src="js/crew-rules.js"></script><script src="draft.js"></script><script src="js/theme.js"></script>')
 put('index.html', h)
 for f in glob.glob(P + '/fonts/*.woff2'): shutil.copy(f, O + '/fonts')

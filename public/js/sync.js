@@ -6,7 +6,8 @@ const Net = (() => {
   const idb = () => new Promise((ok, no) => { const r = indexedDB.open('reel-to-bench', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
   const kv = async (mode, fn) => { try { const d = await idb(); return await new Promise((ok, no) => { const t = d.transaction('kv', mode), r = fn(t.objectStore('kv')); t.oncomplete = () => { d.close(); ok(r && r.result); }; t.onerror = () => { d.close(); no(t.error); }; }); } catch { return undefined; } };
   let keepT = 0; const keep = now => { clearTimeout(keepT); const go = () => kv('readwrite', s => s.put({ me: base.me, rev: base.rev, docs: base.docs, out: base.out, adds: base.adds }, 'state')); if (now) return go(); keepT = setTimeout(go, 250); };
-  const wipe = () => { base = { me: null, rev: 0, docs: {}, out: [], adds: [] }; live = false; return kv('readwrite', s => s.clear()); };
+  const mark = on => { try { on ? localStorage.setItem('in', '1') : localStorage.removeItem('in'); } catch {} };
+  const wipe = () => { mark(false); base = { me: null, rev: 0, docs: {}, out: [], adds: [] }; live = false; return kv('readwrite', s => s.clear()); };
 
   class Oops extends Error { constructor(m, status, code) { super(m); this.status = status; this.code = code; } }
   async function call(path, body, form) {
@@ -48,7 +49,7 @@ const Net = (() => {
     call, add, push, pull, flush, settle, wipe, merge, parked, get rev() { return base.rev; }, get me() { return base.me; }, get fresh() { return live || !navigator.onLine; }, get waiting() { return base.out.length + base.adds.length; },
     on(a, b, c) { onChange = a; onOut = b; onAdded = c; },
     async wake() { const v = await kv('readonly', s => s.get('state')); if (v && v.me) { base = { ...base, ...v }; for (const [p, d] of Object.entries(base.docs)) put(p, d); return true; } return false; },
-    async enter(me) { if (base.me && base.me.email !== me.email) await wipe(); base.me = me; S.ideas.clear(); S.built.clear(); S.pings.clear(); for (const [p, d] of Object.entries(base.docs)) put(p, d); await keep(true); await pull(true); flush(); }
+    async enter(me) { if (base.me && base.me.email !== me.email) await wipe(); base.me = me; mark(true); S.ideas.clear(); S.built.clear(); S.pings.clear(); for (const [p, d] of Object.entries(base.docs)) put(p, d); await keep(true); await pull(true); flush(); }
   };
 })();
 const saveIdea = (id, data) => Net.push([{ path: 'ideas/' + id, op: 'update', data }]);

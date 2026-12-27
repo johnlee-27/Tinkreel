@@ -1,7 +1,7 @@
 // Accounts: email and password, a signed cookie, and a recovery code instead of reset emails.
 import { createHash, createHmac, randomBytes, scrypt, timingSafeEqual, createCipheriv, createDecipheriv } from 'node:crypto';
 import { promisify } from 'node:util';
-import { change, readJSON, secret } from './store.mjs';
+import { change, firstSecret, secret } from './store.mjs';
 
 const kdf = promisify(scrypt), DAYS = 60;
 export const sha = s => createHash('sha256').update(s).digest('hex');
@@ -40,7 +40,7 @@ export async function who(req) { const s = await unsign((/(?:^|;\s*)rtb=([^;]+)/
 // ---------- guessing ----------
 // A try is counted before the answer is looked at, so a hundred at the same moment get no further than one after another.
 // Everything sits in 256 small records that empty themselves, and an address is only kept as a scrambled code.
-const near = ip => { const a = String(ip || 'none'); return a.includes(':') ? a.split(':').slice(0, 4).join(':') : a; };
+const near = ip => { const a = String(ip || 'none'); return a.includes(':') ? a.split(':').slice(0, 4).join(':') : a; }, area = ip => near(ip).replace(/^(\d+\.\d+\.\d+)\.\d+$/, '$1');
 const mix = async t => createHmac('sha256', await secret()).update('gate:' + t).digest('hex'), WAIT = 6e5;
 async function take(what, max, sub = '', maxSub = 0, ms = WAIT) {
   const h = await mix(what), k = h.slice(2, 22), s = sub && (await mix(sub)).slice(0, 12); let over = false;
@@ -54,14 +54,17 @@ async function give(what, sub = '') {
   await change('gate/' + h.slice(0, 2), v => { const e = v[k]; if (!e) return undefined; if (s) { e.n -= e.by[s] || 0; delete e.by[s]; } else e.n--; if (e.n <= 0) delete v[k]; return v; }, {}).catch(() => {});
 }
 const busy = () => oops(429, 'Too many tries. Wait ten minutes, then try again.');
-// Eight wrong tries from one place lock that place out of that account, forty from everywhere lock the account, for ten minutes.
+// Eight wrong tries from one place, neighbouring addresses included, lock that place out of that account, forty from everywhere lock the account, for ten minutes.
 export async function guard(key, ip, work) {
-  const at = near(ip), [a, b] = await Promise.all([take('who ' + key, 40, at, 8), take('ip ' + at, 60)]); if (!a || !b) throw busy();
-  const ok = await work(); if (ok) await Promise.all([give('who ' + key, at), give('ip ' + at)]); return ok;
+  const at = near(ip), by = area(ip), [a, b] = await Promise.all([take('who ' + key, 40, by, 8), take('ip ' + at, 60)]); if (!a || !b) throw busy();
+  const ok = await work(); if (ok) await Promise.all([give('who ' + key, by), give('ip ' + at)]); return ok;
 }
 export async function invited(ip, work) { const at = 'link ' + near(ip); if (!await take(at, 30)) throw busy(); const ok = work(); if (ok) await give(at); return ok; }
 
 // Keys the owner adds in Settings are encrypted before they are stored, and never sent back to a browser.
-const boxKey = async () => createHash('sha256').update('box:' + await secret()).digest();
-export async function seal(text) { const iv = randomBytes(12), c = createCipheriv('aes-256-gcm', await boxKey(), iv), d = Buffer.concat([c.update(text, 'utf8'), c.final()]); return Buffer.concat([iv, c.getAuthTag(), d]).toString('base64'); }
-export async function unseal(b) { const r = Buffer.from(b, 'base64'), d = createDecipheriv('aes-256-gcm', await boxKey(), r.subarray(0, 12)); d.setAuthTag(r.subarray(12, 28)); return Buffer.concat([d.update(r.subarray(28)), d.final()]).toString('utf8'); }
+const boxKey = s => createHash('sha256').update('box:' + s).digest();
+export async function seal(text) { const iv = randomBytes(12), c = createCipheriv('aes-256-gcm', boxKey(await secret()), iv), d = Buffer.concat([c.update(text, 'utf8'), c.final()]); return Buffer.concat([iv, c.getAuthTag(), d]).toString('base64'); }
+export async function unseal(b) {
+  const r = Buffer.from(b, 'base64'), open = s => { const d = createDecipheriv('aes-256-gcm', boxKey(s), r.subarray(0, 12)); d.setAuthTag(r.subarray(12, 28)); return Buffer.concat([d.update(r.subarray(28)), d.final()]).toString('utf8'); };
+  try { return open(await secret()); } catch (e) { const old = await firstSecret(); if (!old) throw e; return open(old); }
+}

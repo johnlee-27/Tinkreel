@@ -2,7 +2,7 @@
 const Film = (() => {
   const N = 120, TAGS = [[.338, .363, 'OLED screen', 200], [.481, .24, 'Touch sensor', 10], [.543, .533, 'ESP32 board', 495], [.411, .676, 'SG90 servo', 120]], calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const thin = (navigator.connection && (navigator.connection.saveData || /2g|3g/.test(navigator.connection.effectiveType))) || innerWidth < 700 || !!window.DRAFT, step = thin ? 2 : 1;
-  const blobs = [], maps = new Map(), want = new Set(); let cx, cur = 0, goal = 0, raf = 0, shown = -1, scenes, tags, scene = -1, on = false;
+  const blobs = [], maps = new Map(), want = new Set(); const wake = []; let moved = scrollY > 40, cx, cur = 0, goal = 0, raf = 0, shown = -1, scenes, tags, scene = -1, on = false;
   const get = async i => { if (blobs[i] !== undefined) return; blobs[i] = null; try { const r = await (window.DRAFT ? DRAFT.frame(i) : fetch(`/scroll/${String(i).padStart(3, '0')}.webp`)); if (!r.ok) throw 0; blobs[i] = await r.blob(); if (Math.abs(i - cur * 20) < 14) ask(); } catch { blobs[i] = undefined; } };
   const open = i => { if (maps.has(i) || want.has(i) || !blobs[i]) return; want.add(i); createImageBitmap(blobs[i]).then(m => { want.delete(i); if (Math.abs(i - cur * 20) > 30) return m.close(); maps.set(i, m); ask(); }, () => want.delete(i)); };
   // decoded pictures are kept only around where you are, so memory stays small on a phone
@@ -13,15 +13,16 @@ const Film = (() => {
     const s = Math.round(cur); if (s !== scene) { scene = s; scenes.forEach((x, i) => x.classList.toggle('live', i === s)); tags.classList.toggle('on', s === 3); }
   }
   const loop = () => { raf = 0; const d = goal - cur; cur = calm || Math.abs(d) < .002 ? goal : cur + d * .2; paint(); if (cur !== goal) ask(); }, ask = () => { if (!raf && on) raf = requestAnimationFrame(loop); };
-  const scrolled = () => { const t = $('track'); if (!t) return; const h = t.offsetHeight - innerHeight; goal = Math.min(6, Math.max(0, scrollY / Math.max(1, h) * 6)); ask(); };
+  const scrolled = () => { const t = $('track'); if (!t) return; const h = t.offsetHeight - innerHeight; goal = Math.min(6, Math.max(0, scrollY / Math.max(1, h) * 6)); if (scrollY > 40 && !moved) { moved = true; for (const r of wake.splice(0)) r(); } ask(); };
   async function start() {
-    on = true; if (cx) { if (!blobs[0]) load(); return scrolled(); } cx = $('film').getContext('2d'); scenes = [...document.querySelectorAll('.sc')]; tags = $('tags');
+    on = true; if (cx) { load(); return scrolled(); } cx = $('film').getContext('2d'); scenes = [...document.querySelectorAll('.sc')]; tags = $('tags');
     tags.innerHTML = TAGS.map(([x, y, n, p]) => `<span style="left:${x * 100}%;top:${y * 100}%"><b>${inr(p)}</b>${n}</span>`).join(''); addEventListener('scroll', () => on && scrolled(), { passive: true }); addEventListener('resize', () => on && scrolled());
     load();
   }
   async function load() {
-    await get(0); scrolled(); const order = []; for (const g of [20, 10, 4, 2, 1]) if (g >= step) for (let i = 0; i <= N; i += g) if (!order.includes(i)) order.push(i);
-    const pull = async () => { while (order.length) { if (!on) return; await get(order.shift()); } }; for (let k = 0; k < 5; k++) pull();
+    await get(0); scrolled(); const order = [], add = (to, g) => { for (let i = 0; i <= to; i += g) if (!order.includes(i)) order.push(i); }; add(N, 20); add(N, 10); add(20, step * 2); const first = order.length; for (const g of [4, 2, 1]) if (g >= step) add(N, g); const all = order.length;
+    // The first scene and one picture in ten are enough to start. The rest come once someone really scrolls, so a quick visit stays light.
+    const pull = async () => { while (order.length) { if (!on) return; if (all - order.length >= first && !moved) await new Promise(r => { wake.push(r); }); await get(order.shift()); } }; for (let k = 0; k < 5; k++) pull();
   }
   return { start, stop() { on = false; for (const m of maps.values()) m.close(); maps.clear(); shown = -1; } };
 })();
