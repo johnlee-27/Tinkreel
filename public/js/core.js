@@ -1,17 +1,11 @@
 // Tinkreel: what the app knows. The person's level, how hard a project is, and where that puts it.
 const $ = id => document.getElementById(id);
-const SK = { bread: 'Breadboard wiring', analog: 'Analog circuits', code: 'Microcontroller code', sensors: 'Sensors, I2C and SPI', power: 'Power and batteries', motors: 'Motors and drivers', wireless: 'Wi-Fi, Bluetooth and IoT', display: 'Displays and interfaces', solder: 'Soldering and PCBs', mech: 'Mechanical and 3D printing', control: 'Control and signal processing', vision: 'Vision and machine learning' };
-const KEYS = Object.keys(SK);
+const { SK, KEYS, LEVELS, BASE, BRANCH, ROLES, USES } = Levels;
 const SAY = { bread: 'breadboard wiring', analog: 'analog circuits', code: 'coding', sensors: 'sensors', power: 'power and batteries', motors: 'motors', wireless: 'Wi-Fi and Bluetooth', display: 'displays', solder: 'soldering', mech: 'mechanical work', control: 'control systems', vision: 'machine vision' };
-const LEVELS = ['New to me', 'Seen it', 'Done with a guide', 'Can do alone', 'Can design it', 'Can teach it'];
-// Starting guess of a typical electronics student's level at the start of each semester. Built projects raise it; the person can overrule it.
-const BASE = [[1,1,1,1,0,0,0,0,0,0,0,0],[2,1,2,1,1,1,0,1,1,1,0,0],[3,2,2,2,1,1,1,2,2,1,0,0],[3,3,3,3,2,2,2,2,2,1,1,0],[4,3,3,3,2,3,3,3,3,2,2,1],[4,3,4,4,3,3,3,3,3,2,3,2],[4,4,4,4,3,3,4,4,3,3,3,3],[5,4,5,4,4,4,4,4,4,3,4,3]];
-// The same table for people who study something else: what they usually bring, and what they have seen less of.
-const BRANCH = { elec: ['Electronics or electrical'], comp: ['Computer or IT', { code: 1, vision: 1, wireless: 1, analog: -1, power: -1, solder: -1, motors: -1 }, -.4], mech: ['Mechanical or mechatronics', { mech: 2, motors: 1, analog: -1, code: -1, display: -1, wireless: -1 }, -.6], other: ['Something else', { bread: -1, analog: -1, code: -1, power: -1, solder: -1, sensors: -1 }, -1] };
 const TOOLS = ['Soldering iron', 'Multimeter', '3D printer access', 'Wire stripper', 'Hot glue gun', 'Drill', 'Oscilloscope', 'Bench power supply'];
 const COMMON = [['arduino-uno', 'Arduino Uno'], ['esp32-devkit', 'ESP32 board'], ['breadboard', 'Breadboard'], ['jumper-wires', 'Jumper wires'], ['usb-cable', 'USB cable'], ['resistor-kit', 'Resistor kit'], ['led', 'LEDs'], ['ldr', 'LDR'], ['n-mosfet', 'N-channel MOSFET'], ['tcs34725', 'TCS34725 colour sensor'], ['rgb-led', 'RGB LED'], ['lcd-16x2', '16x2 LCD'], ['ultrasonic-hc-sr04', 'HC-SR04 ultrasonic'], ['servo-sg90', 'SG90 servo'], ['dht11', 'DHT11 or DHT22'], ['l298n', 'L298N motor driver']];
 const SHOPS = [['Visha World', '357 Lamington Road, Ganesh Bhavan, 1st floor, opposite the police station. Monday to Saturday, 10.30 am to 7 pm.', 'https://vishaworld.com/'], ['Macnet Technology', '18 Shree Ganesh Bhavan, 357 Lamington Road. Lists Arduino boards, gas and temperature sensors.', 'https://m.indiamart.com/macnet-technology/photos.html'], ['Bombay Electronics', '13-B Shamrao Vithal Marg, off Lamington Road. Lists ESP32 boards, sensor modules, motors and shields.', 'https://m.indiamart.com/bombayelectronics-mumbai/profile.html'], ['Rajguru Electronics', '3rd floor, Manek Chamber, 399 Dr D. Bhadkamkar Marg. Lists ESP32, NodeMCU and ESP32-CAM boards.', 'https://m.indiamart.com/rajguruelectronics/wifi-modules.html']];
-const ME0 = { name: '', branch: 'elec', known: [], semester: 2, termStart: '2027-01-11', termEnd: '2027-04-03', freeFrom: '', hoursTerm: 5, examWeeks: 2, holidayWeeks: 6, hoursHoliday: 20, budget: 1500, tools: [], skills: {} };
+const ME0 = { name: '', branch: 'extc', known: [], semester: 2, termStart: '2027-01-11', termEnd: '2027-04-03', freeFrom: '', hoursTerm: 5, examWeeks: 2, holidayWeeks: 6, hoursHoliday: 20, budget: 1500, tools: [], skills: {} };
 
 
 const TK0 = () => ({ job: 'change', want: '', me: true, paste: '', got: null, open: new Set(), vers: null });
@@ -47,13 +41,7 @@ let toastT = 0;
 function say(t, bad, mood) { const el = $('toast'); clearTimeout(toastT); el.hidden = !t; if (!t) return; el.innerHTML = bot(mood || (bad ? 'sad' : 'happy')); el.append(Object.assign(document.createElement('span'), { textContent: t })); toastT = setTimeout(() => { el.hidden = true; }, bad ? 7000 : 4200); }
 
 // ---------- the person's level ----------
-function skills() {
-  const base = BASE[Math.min(8, Math.max(1, num(S.me.semester, 1))) - 1], out = {};
-  const shift = (BRANCH[S.me.branch] || BRANCH.elec)[1] || {}; KEYS.forEach((k, i) => out[k] = { v: Math.max(0, Math.min(5, base[i] + num(shift[k]))), from: 'From semester ' + S.me.semester });
-  for (const p of S.built.values()) for (const k of KEYS) { const v = num(p.skills && p.skills[k]); if (v > out[k].v || (v && v === out[k].v)) out[k] = { v, from: 'From ' + p.title }; }
-  for (const k of KEYS) if (Number.isFinite(S.me.skills && S.me.skills[k])) out[k] = { v: S.me.skills[k], from: 'Set by you' };
-  return out;
-}
+const skills = () => Levels.skills({ ...S.me, semester: semOf() }, [...S.built.values()]);
 function pace() { const r = [...S.built.values()].filter(p => num(p.hours) > 0 && num(p.estHours) > 0).map(p => p.hours / p.estHours); return r.length ? Math.min(3, Math.max(.5, r.reduce((a, b) => a + b, 0) / r.length)) : 1; }
 function windows() {
   const m = S.me, t = today(), ts = day(m.termStart), te = day(m.termEnd), wk = 6048e5, out = { brk: 0, term: 0, hol: num(m.holidayWeeks) * num(m.hoursHoliday) };
@@ -74,7 +62,7 @@ const semOf = () => Math.min(8, Math.max(1, num(S.me.semester, 1)));
 const termOver = () => { const e = day(S.me.termEnd); return !!e && today() > e; };
 // On the same 1 to 10 scale as projects: a typical student moves up a little over one step a semester, and finished builds add to it.
 const bonus = () => { const b = [...S.built.values()], top = Math.max(0, ...b.map(p => num(p.level, 2))); return Math.min(2, b.length * .15 + Math.max(0, top - semOf() - 1) * .5); };
-const myLevel = (sem = semOf()) => Math.max(.8, sem * 1.1 + .8 + bonus() + num((BRANCH[S.me.branch] || [])[2]));
+const myLevel = (sem = semOf()) => Math.max(.8, sem * 1.1 + .8 + bonus() + num(BRANCH[Levels.branch(S.me.branch)][3]));
 
 // Boards and techniques already used, read from finished builds plus whatever was ticked off as learnt.
 const TECH = { Arduino: /arduino|\buno\b|\bnano\b/i, ESP32: /esp32(?!-?cam)/i, 'ESP32-CAM': /esp32-?cam/i, 'Wi-Fi': /wi-?fi|\biot\b|web server/i, Bluetooth: /bluetooth|\bble\b|hc-?05/i, 'motor driver': /l298|l293|motor driver|tb6612/i, servo: /servo|sg90/i, 'LiPo battery': /li-?po|18650/i, soldering: /solder|zero pcb|perfboard/i, '3D printing': /3d.?print/i, 'OLED display': /oled/i, IMU: /mpu.?6050|\bimu\b|gyro/i, 'PID control': /\bpid\b/i, 'brushless motors': /brushless|\besc\b/i, GPS: /\bgps\b/i, 'RF remote': /nrf24|flysky|\brf\b/i, 'computer vision': /opencv|computer vision/i };

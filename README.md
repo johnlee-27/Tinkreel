@@ -29,9 +29,11 @@ Every new project is made, then gone over again like a strict engineer would: po
 
 ## Find people to build it with
 
-Post a project and say who you need: someone for the code, the case or the report. People ask to join, and you choose. The team then gets one place for contacts, jobs and messages. You can also copy a plan someone else finished, with its wiring, code and steps.
+Post a project and say who you need: someone for the code, the case or the report. People ask to join, and you see their profile next to the request before you choose. You can also look through people who want a team and ask them yourself. The team then gets one place for contacts, jobs and messages. You can also copy a plan someone else finished, with its wiring, code and steps.
 
-Everyone has a private bench. Emails are never shown, and a contact only goes to people in the same team. The owner decides who can sign up: anyone, people with a link, or nobody new.
+A profile shows up to three projects, up to five skills and whether the person wants a team. The skill levels come from what they have built, not from what they claim. If a project is for a competition or an exhibition, the post says where and when.
+
+Everyone has a private bench. Emails are never shown, and a contact only goes to people in the same team. It is kept to one campus for now, so only people with the owner's link can sign up. The owner can open it to anyone, or close it.
 
 ## Get your own circuit board
 
@@ -99,9 +101,10 @@ The app is plain HTML, CSS and JavaScript with no build step. Netlify Functions 
 | `public/js/pcb.js`, `kicad.js` | Lay out the circuit board and write the KiCad project |
 | `public/js/cad.js` | Cuts the printable parts and the case |
 | `public/js/tinker.js` | Exports a project and reads a changed one back |
-| `public/js/community.js` | Posts, teams, jobs and messages |
+| `public/js/community.js`, `profile.js` | Posts, teams and messages, and the profile of each person |
+| `public/js/levels.js` | Branches, skills and team roles. The server uses the same file |
 | `netlify/functions/` | `api` answers the app, `work` does the slow jobs, `clip` hands the AI one video at a time |
-| `netlify/lib/crew.mjs` | The rules of the community: who can do what, and who sees what |
+| `netlify/lib/crew.mjs`, `profile.mjs` | The rules of the community: who can do what, and who sees what |
 | `netlify/lib/` | Reads posts, asks the AI, checks prices, and stores everything in Netlify Blobs |
 | `test/` | Every check, with a few sample projects. `npm run test:all` also clicks through every page, and needs Google Chrome, Python and `pip install playwright` |
 | `tools/` | Release script, draft builder, and the scripts that draw the robot, the icons and these pictures |

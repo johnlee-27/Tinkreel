@@ -1,6 +1,7 @@
 // Everything the model is asked, in one place.
 import '../../public/js/check.js';
-const Check = globalThis.Check;
+import '../../public/js/levels.js';
+const Check = globalThis.Check, L = globalThis.Levels;
 const SK = { bread: 'Breadboard wiring', analog: 'Analog circuits', code: 'Microcontroller code', sensors: 'Sensors, I2C and SPI', power: 'Power and batteries', motors: 'Motors and drivers', wireless: 'Wi-Fi, Bluetooth and IoT', display: 'Displays and interfaces', solder: 'Soldering and PCBs', mech: 'Mechanical and 3D printing', control: 'Control and signal processing', vision: 'Vision and machine learning' };
 export const KEYS = Object.keys(SK);
 const TOOLS = ['Soldering iron', 'Multimeter', '3D printer access', 'Wire stripper', 'Hot glue gun', 'Drill', 'Oscilloscope', 'Bench power supply'];
@@ -13,7 +14,7 @@ Skill keys: ${KEYS.map(k => `${k} (${SK[k]})`).join(', ')}.`;
 const LADDER = `level is one number from 1 to 10 for how hard it is to finish by following a good guide, halves allowed. Anchor it on these:
 1 blink an LED or an LDR night lamp. 2 one sensor and a buzzer or LCD on an Arduino Uno. 3 several sensors or a servo on an Uno. 4 a first ESP32 build with a ready-made example sketch, such as an ESP32-CAM streaming to a browser. 5 a small motor and battery build that forgives mistakes, such as a line follower, a Bluetooth car or a foam mini hovercraft. 6 a custom PCB, a robot arm, or several boards talking to each other. 7 closed-loop control such as a self-balancing robot. 7.5 anything that must stay waterproof, such as a small submarine or a swimming robot. 8 a quadcopter or FPV drone from a kit flight controller. 9 a hybrid such as a drone that also drives. 10 your own flight controller or research-grade work.`;
 
-export const assess = ({ site, url, text, by, comments, secs, hasVideo, pics, typed }) => `You help an electronics and telecommunication student in Mumbai decide whether to build a hardware project they saw online.
+export const assess = ({ site, url, text, by, comments, secs, hasVideo, pics, typed }) => `You help an engineering student in Mumbai decide whether to build a hardware project they saw online.
 
 ${hasVideo ? `The VIDEO from the post is attached (${secs ? secs + ' seconds' : 'short'}). Watch all of it and listen to the speech. Read every bit of on-screen text. Name the boards, modules, motors, frames and wiring you can really see, and note roughly when.` : pics ? 'Pictures from the post are attached. Read any text in them and name the boards, modules and wiring you can really see. Pictures the student added may be video frames in time order.' : 'There is no picture or video, only text.'}
 SOURCE: ${site || 'the student'}${by ? ', posted by ' + by : ''}${url ? ', ' + url : ''}
@@ -96,7 +97,7 @@ export function tidyModel(m) {
 }
 export const chat = (it, pack, me, turns) => `You are helping a student with the hardware project below. Answer in plain text without markdown, briefly and practically. If they show an error, give the corrected lines. Say clearly when something is unsafe. If a change affects wiring, name the exact pins. Suggest only parts that Lamington Road shops in Mumbai commonly stock.
 PROJECT: ${brief(it.a)}
-BUILDER: semester ${me.semester || 2} electronics and telecommunication student, budget ${inr(me.budget || 1500)}.
+BUILDER: semester ${me.semester || 2} engineering student (${L.branch(me.branch) === 'other' ? 'any branch' : L.BRANCH[L.branch(me.branch)][1].toLowerCase()}), budget ${inr(me.budget || 1500)}.
 WIRING: ${JSON.stringify(pack.wiring || null).slice(0, 9000)}
 CODE:
 ${String(pack.code || 'none').slice(0, 24000)}

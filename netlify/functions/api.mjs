@@ -9,14 +9,15 @@ import { forget, tidy } from '../lib/jobs.mjs';
 import { bring, goTo, listOf } from '../lib/versions.mjs';
 import { prices } from '../lib/shop.mjs';
 import { put } from '../lib/thumb.mjs';
-import { leaveAll, newInvite, social } from '../lib/social.mjs';
+import { leaveAll, newInvite, refresh, social } from '../lib/social.mjs';
+import { pid } from '../lib/crew.mjs';
 
 const SETUP = '2b42c978c90decff1ab24afb3f3967a9a3c3eed2fa38bb32cd1d48e2b540fc99'; // hash of the one-time link that makes the first, owner account
 const json = (v, status = 200, headers = {}) => new Response(JSON.stringify(v), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers } });
 const arr = v => Array.isArray(v) ? v : [], str = (v, n) => String(v ?? '').slice(0, n), ID = /^[\w-]{4,48}$/;
 const CDN = 'https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com', PAGE = `sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: ${CDN}; style-src 'unsafe-inline' ${CDN} https://fonts.googleapis.com; font-src data: ${CDN} https://fonts.gstatic.com; img-src data: blob:; media-src data: blob:; connect-src data: blob: ${CDN}; worker-src blob:; form-action 'none'; base-uri 'none'; frame-ancestors 'self'`;
 const isMail = e => /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/.test(e) && e.length < 200;
-const LIMITS = { own: { read: 60, pack: 40, ask: 120, look: 40, post: 20, join: 60, say: 600, copy: 60 }, other: { read: 8, pack: 6, ask: 25, look: 6, post: 6, join: 25, say: 300, copy: 20 } };
+const LIMITS = { own: { read: 60, pack: 40, ask: 120, look: 40, post: 20, join: 60, inv: 40, prof: 80, say: 600, copy: 60 }, other: { read: 8, pack: 6, ask: 25, look: 6, post: 6, join: 25, inv: 15, prof: 40, say: 300, copy: 20 } };
 
 async function count(s, k) { // daily limits, so one person can't use up everybody's AI
   const day = new Date(Date.now() + 198e5).toISOString().slice(0, 10), max = LIMITS[s.own ? 'own' : 'other'][k]; let over = false;
@@ -28,17 +29,17 @@ async function work(url, body) {
   const r = await fetch(new URL('/hooks/work', url), { method: 'POST', headers: { 'x-work': await sign({ ...body, exp: Date.now() + 6e5 }) }, signal: AbortSignal.timeout(15000) }).catch(e => ({ ok: false, status: e.message }));
   if (!r.ok && r.status !== 202) { console.log('worker', r.status); throw oops(503, 'It is saved, but checking could not start. Open it and try again.'); }
 }
-const logged = async (u, st, extra = {}) => json({ me: { name: u.name, email: u.email, owner: !!u.owner }, ...extra }, 200, { 'set-cookie': cookie(await session(u, st.sv)) });
+const logged = async (u, st, extra = {}) => json({ me: { id: pid(u.id), name: u.name, email: u.email, owner: !!u.owner }, ...extra }, 200, { 'set-cookie': cookie(await session(u, st.sv)) });
 
 // Saved ideas, and builds that did not come from one, that still have no picture.
 const needPic = st => Object.entries(st.docs).filter(([p, v]) => !v.d.thumb && (v.d.thumbTry || 0) < 2 && (p.startsWith('ideas/') ? v.d.a && !v.d.work : p.startsWith('projects/') && !v.d.idea)).map(([p]) => p.split('/')[1]).slice(0, 6);
-// Who can make an account: anyone, people with the owner's link, or nobody.
-const joinMode = cf => cf.owner ? cf.join || 'open' : 'closed';
+// Who can make an account: people with the owner's link (the campus), anyone, or nobody.
+const joinMode = cf => cf.owner ? cf.join || 'invite' : 'closed';
 const routes = {
-  async 'GET hello'(c) { const cf = await conf(), s = await who(c.req); let me = null; if (s) { const u = await readJSON('user/' + s.e), st = u && await readJSON('state/' + s.uid); if (st && st.sv === s.sv) me = { name: u.name, email: u.email, owner: !!u.owner }; } return json({ me, join: joinMode(cf), ready: !!cf.owner }); },
+  async 'GET hello'(c) { const cf = await conf(), s = await who(c.req); let me = null; if (s) { const u = await readJSON('user/' + s.e), st = u && await readJSON('state/' + s.uid); if (st && st.sv === s.sv) me = { id: pid(u.id), name: u.name, email: u.email, owner: !!u.owner }; } return json({ me, join: joinMode(cf), ready: !!cf.owner }); },
   async 'POST signup'({ b }) {
     const email = str(b.email, 200).trim().toLowerCase(), name = str(b.name, 30).trim(), cf = await conf(), first = !cf.owner && b.code && sha(str(b.code, 80)) === SETUP;
-    const mode = joinMode(cf); if (!first && mode === 'closed') throw oops(403, 'New accounts are closed right now.'); if (!first && mode === 'invite' && (!cf.invite || str(b.invite, 40) !== cf.invite)) throw oops(403, 'You need an invite link to make an account. Ask the person who showed you Tinkreel.'); if (!first && b.age !== true) throw oops(400, 'Tick the box about your age first.');
+    const mode = joinMode(cf); if (!first && mode === 'closed') throw oops(403, 'New accounts are closed right now.'); if (!first && mode === 'invite' && (!cf.invite || str(b.invite, 40) !== cf.invite)) throw oops(403, 'Tinkreel is only for VIT students right now. Ask a friend at VIT for the link.'); if (!first && b.age !== true) throw oops(400, 'Tick the box about your age first.');
     if (!first) { const day = new Date().toISOString().slice(0, 10); let full = false; await change('day/signups', v => { if (v.day !== day) v = { day, n: 0 }; full = v.n >= 80; v.n++; return v; }, {}); if (full) throw oops(429, 'Too many new accounts today. Try again tomorrow.'); } if (!name) throw oops(400, 'Add your name.'); if (!isMail(email)) throw oops(400, 'That email doesn\'t look right.'); if (str(b.password, 300).length < 8) throw oops(400, 'Use at least 8 characters for the password.');
     const e = eid(email), sd = first ? await readJSON('app/seed') : null, id = sd ? sd.id : randomUUID(), rec = newRecovery(), u = { id, eid: e, email, name, pw: await hashIt(b.password), rec: await hashIt(cleanCode(rec)), created: Date.now(), owner: !!first };
     const { modified } = await data().setJSON('user/' + e, u, { onlyIfNew: true }); if (!modified) throw oops(409, 'There is already an account with that email. Log in instead.');
@@ -65,7 +66,7 @@ const routes = {
   async 'GET state'({ s, q }) { const st = await state(s), rev = Math.max(0, +q.get('rev') || 0); return json(since(st, rev > st.rev ? 0 : rev)); },
   async 'POST state'({ s, b }) {
     await state(s); const rev = Math.max(0, +b.rev || 0), ops = arr(b.ops), st = await change('state/' + s.uid, v => apply(v, ops), EMPTY);
-    for (const o of ops) if (o && o.op === 'del' && /^(ideas|projects)\/[\w-]+$/.test(o.path)) await (o.path[0] === 'i' ? forget(s.uid, o.path.slice(6)) : files().delete(`thumb/${s.uid}/${o.path.slice(9)}`)); return json(since(st, rev));
+    for (const o of ops) if (o && o.op === 'del' && /^(ideas|projects)\/[\w-]+$/.test(o.path)) await (o.path[0] === 'i' ? forget(s.uid, o.path.slice(6)) : files().delete(`thumb/${s.uid}/${o.path.slice(9)}`)); const own = st.docs['bench/me']?.d, shown = own && own.prof ? arr(own.prof.top).filter(Boolean).flatMap(t => [t.id, st.docs['projects/' + t.id]?.d.idea]) : []; if (ops.some(o => o && (/^(bench\/me$|projects\/)/.test(o.path) || shown.includes(String(o.path).slice(6))))) await refresh(s.uid, st); return json(since(st, rev));
   },
   // Save a link, some text, screenshots or a short video, and start reading it straight away.
   async 'POST add'({ s, req, url }) {
@@ -128,7 +129,7 @@ const routes = {
   async 'POST thumbs'({ s, url }) { const st = await state(s), ids = needPic(st); if (ids.length) { await count(s, 'pack'); await work(url, { job: 'thumbs', uid: s.uid, ids }); } return json({ ids }); },
   async 'GET export'({ s }) { const st = await state(s), out = { app: 'Tinkreel', at: new Date().toISOString(), docs: Object.fromEntries(Object.entries(st.docs).map(([p, v]) => [p, v.d])), packs: {} }; for (const p of Object.keys(st.docs)) if (p.startsWith('ideas/')) { const k = await readJSON(`pack/${s.uid}/${p.slice(6)}`); if (k) out.packs[p.slice(6)] = k; } return new Response(JSON.stringify(out, null, 1), { headers: { 'content-type': 'application/json', 'content-disposition': 'attachment; filename="tinkreel.json"', 'cache-control': 'no-store' } }); },
 
-  async 'GET settings'({ s }) { await state(s); if (!s.own) throw oops(403, 'Only the owner can see this.'); const c = await conf(), u = await usage(); return json({ join: joinMode(c), invite: c.invite || '', gemini: !!(c.gemini || process.env.RTB_GEMINI_KEY), apify: !!(c.apify || process.env.APIFY_TOKEN), used: u.usd || 0, max: MONTH_USD, calls: u.calls || 0, included: !!process.env.GEMINI_API_KEY, last: await readJSON('app/ai-last') }); },
+  async 'GET settings'({ s }) { await state(s); if (!s.own) throw oops(403, 'Only the owner can see this.'); let c = await conf(); if (!c.invite) c = await change('app/config', v => ({ ...v, invite: v.invite || newInvite() }), {}); const u = await usage(); return json({ join: joinMode(c), invite: c.invite || '', gemini: !!(c.gemini || process.env.RTB_GEMINI_KEY), apify: !!(c.apify || process.env.APIFY_TOKEN), used: u.usd || 0, max: MONTH_USD, calls: u.calls || 0, included: !!process.env.GEMINI_API_KEY, last: await readJSON('app/ai-last') }); },
   async 'POST settings'({ s, b }) {
     await state(s); if (!s.own) throw oops(403, 'Only the owner can change this.'); const p = {};
     if (['open', 'invite', 'closed'].includes(b.join)) p.join = b.join; if (b.join === 'invite' || b.newInvite) p.invite = b.newInvite || !(await conf()).invite ? newInvite() : (await conf()).invite; if (typeof b.gemini === 'string') { const k = b.gemini.trim(); if (k && !await testKey(k).catch(() => false)) throw oops(400, 'Google did not accept that key. Copy it again from AI Studio.'); p.gemini = k ? await seal(k) : ''; }
