@@ -1,5 +1,5 @@
 // Community and accounts on the server: posts, teams, copies of a plan, and who may sign up.
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { purgeCache } from '@netlify/functions';
 import { EMPTY, apply, change, data, files, readJSON, since, writeJSON } from './store.mjs';
 import { cleanCode, hashIt, newRecovery, oops, seal } from './auth.mjs';
@@ -108,4 +108,3 @@ export async function leaveAll(uid) {
   const { blobs } = await data().list({ prefix: 'post/' }); for (let i = 0; i < blobs.length; i += 20) await Promise.all(blobs.slice(i, i + 20).map(async b => { const p = await readJSON(b.key); if (p && [...p.team, ...p.reqs, ...(p.invs || []), ...p.asks, ...p.msgs, ...p.reports].some(x => x.uid === uid)) await list(await change(b.key, v => v.id ? Crew.forgetIn(v, uid) : undefined, {})); }));
   await Promise.all([change('people', v => arr(v.list).some(x => x.o === uid) ? { list: v.list.filter(x => x.o !== uid) } : undefined, { list: [] }), change('flags', v => arr(v.list).some(x => x.of === uid || x.by === uid) ? { list: v.list.filter(x => x.of !== uid && x.by !== uid) } : undefined, { list: [] }), ...['soc/' + uid, 'key/' + uid, 'face/' + Crew.pid(uid)].map(k => data().delete(k))]);
 }
-export const newInvite = () => randomBytes(6).toString('base64url').replace(/[-_]/g, 'x');

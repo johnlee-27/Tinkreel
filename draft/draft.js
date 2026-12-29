@@ -3,7 +3,7 @@ window.DRAFT = (() => {
   const mem = {}, get = k => { try { return localStorage.getItem('draft-' + k); } catch { return mem[k] ?? null; } }, put = (k, v) => { try { localStorage.setItem('draft-' + k, v); } catch { mem[k] = v; } };
   const tone = 'sea'; let base = null; const dbs = {}; // one bench for the owner, and one for whoever signs up here
   const PICS = { imy1un0slaecfm: 'hovercraft', imy1urlnxr35mi: 'camera', imy1uumkgeu0et: 'drone', imy1vbrya7hadc: 'pool', nitelite: 'nite', 'rust-in-peace': 'rust' };
-  const live = 'This part needs the live site. The draft is for the look and the layout.', mode = () => get('join') || 'invite', OWNER = { name: 'Swarit', email: 'draft@example.com', owner: true };
+  const live = 'This part needs the live site. The draft is for the look and the layout.', mode = () => get('join') === 'closed' ? 'closed' : 'open', OWNER = { name: 'Swarit', email: 'draft@example.com', owner: true };
   const acct = () => { const v = get('in'); if (!v) return null; const own = { ...OWNER, id: window.CrewRules ? CrewRules.pid('s-me') : '' }; if (v === '1') return own; try { return JSON.parse(v); } catch { return own; } }, which = m => m && !m.owner ? 'new' : 'me', K = (w, k) => w === 'new' ? 'n-' + k : k;
   async function load(w = which(acct())) {
     base ||= Promise.all(['data.json', 'people.json'].map(f => fetch(f).then(r => r.json()))).then(([[d], P]) => ({ ...d, P })); const d = await base; if (dbs[w]) return dbs[w];
@@ -27,7 +27,7 @@ window.DRAFT = (() => {
   }
   const made = N => { const f = N.faults.filter(x => x.state === 'fixed').length; return `The plan is made and checked.${f ? ` The app found ${f} problems and fixed them.` : ''}`; };
   // ---------- the community, with the same rules the server uses, and made-up people who answer ----------
-  const inv = () => get('inv') || 'k7mq2xpd', UID = { me: 's-me', new: 's-new' }, about = (m, d) => { const b = d.docs['bench/me'] || {}; return { uid: UID[d.w], name: b.name || m.name, branch: Levels.branch(b.branch), sem: b.semester || 2, look: b.prof && b.prof.look, owner: !!m.owner }; };
+  const UID = { me: 's-me', new: 's-new' }, about = (m, d) => { const b = d.docs['bench/me'] || {}; return { uid: UID[d.w], name: b.name || m.name, branch: Levels.branch(b.branch), sem: b.semester || 2, look: b.prof && b.prof.look, owner: !!m.owner }; };
   const wall = async () => {
     let v = null; try { v = JSON.parse(get('posts2')); } catch {} if (v) return v; const { P } = await load(), now = Date.now(); let old = []; try { old = JSON.parse(get('posts')) || []; } catch {}
     return [...old.filter(p => p.by && (p.by.uid === UID.me || p.by.uid === UID.new)).map(p => ({ ...p, ev: p.ev || { k: 'fun' }, invs: p.invs || [], team: p.team.map(m => ({ branch: (P.faces[m.uid] || {}).branch || '', look: (P.faces[m.uid] || {}).look, ...m })) })), ...P.posts.map(p => ({ ...p, at: now - p.ago * 36e5, asks: p.asks.map(a => ({ ...a, at: now - 36e5 })) }))];
@@ -82,9 +82,9 @@ window.DRAFT = (() => {
   }
   async function answer(path, body) {
     if (['hello', 'peek', 'signup'].every(x => !path.startsWith(x))) await crowd(); const d = await load(), me = acct(), [p, q] = path.split('?'), rev = +(new URLSearchParams(q).get('rev') ?? (body && body.rev) ?? 0), same = { rev: d.rev, docs: {}, gone: [] };
-    if (p === 'hello') return { me, join: mode(), invite: inv(), ready: true };
+    if (p === 'hello') return { me, join: mode(), ready: true };
     if (p === 'login') { put('in', '1'); return { me: { ...OWNER, id: CrewRules.pid('s-me') } }; } if (p === 'logout' || p === 'close') { if (p === 'close') { if (me.owner) no('This is your own bench, so the draft keeps it.'); put('n-docs', '{}'); delete dbs.new; } try { localStorage.removeItem('draft-in'); } catch {} delete mem.in; return {}; }
-    if (p === 'signup') { const j = mode(); if (j === 'closed') no('New accounts are closed right now.', 403); if (j === 'invite' && body.invite !== inv()) no('Tinkreel is only for VIT students right now. Ask a friend at VIT for the link.', 403); if (!body.age) no('Tick the box about your age first.'); const m = { id: CrewRules.pid('s-new'), name: (body.name || 'Friend').slice(0, 30), email: body.email || 'friend@example.com', owner: false }; put('in', JSON.stringify(m)); put('n-docs', JSON.stringify({ 'bench/me': { name: m.name } })); put('n-rev', '1'); delete dbs.new; return { me: m, recovery: 'K7QP-M2XD-9HTR-4WLB' }; }
+    if (p === 'signup') { const j = mode(); if (j === 'closed') no('New accounts are closed right now.', 403); if (!body.age) no('Tick the box about your age first.'); const m = { id: CrewRules.pid('s-new'), name: (body.name || 'Friend').slice(0, 30), email: body.email || 'friend@example.com', owner: false }; put('in', JSON.stringify(m)); put('n-docs', JSON.stringify({ 'bench/me': { name: m.name } })); put('n-rev', '1'); delete dbs.new; return { me: m, recovery: 'K7QP-M2XD-9HTR-4WLB' }; }
     const soc = await social(p, new URLSearchParams(q), body, d, me); if (soc) return soc;
     // Any link becomes the same made-up project, and goes through the steps a real one does.
     if (p === 'add') {
@@ -114,7 +114,7 @@ window.DRAFT = (() => {
     if (p === 'thumb') { if (!body.image) no('The AI makes pictures on the live site only. Here you can use your own photo.'); const k = ['ideas/', 'projects/'].map(x => x + body.id).find(x => d.docs[x]); put('pic-' + body.id, body.image); d.docs[k] = { ...d.docs[k], thumb: Date.now() }; d.rev++; keep(d); return { rev: d.rev, docs: { [k]: d.docs[k] }, gone: [] }; }
     if (p === 'ticks') { const { id, ...t } = body; put('ticks-' + id, JSON.stringify({ ...JSON.parse(get('ticks-' + id) || '{}'), ...t })); return {}; }
     if (p === 'page') { put('page', body.html); const k = 'ideas/' + body.id, v = { ...d.docs[k] }; if (body.html) v.page = Date.now(); else delete v.page; d.docs[k] = v; d.rev++; keep(d); return { rev: d.rev, docs: { [k]: v }, gone: [] }; }
-    if (p === 'thumbs') return { ids: [] }; if (p === 'resume') return same; if (p === 'settings') { if (body) { if (body.join) put('join', body.join); else if (body.newInvite) put('inv', Math.random().toString(36).slice(2, 10)); else no('Keys are added on the live site only.'); } return { gemini: false, apify: false, join: mode(), invite: inv(), used: 0.1, max: 0.85 }; }
+    if (p === 'thumbs') return { ids: [] }; if (p === 'resume') return same; if (p === 'settings') { if (body) { if (body.join) put('join', body.join); else no('Keys are added on the live site only.'); } return { gemini: false, apify: false, join: mode(), used: 0.1, max: 0.85 }; }
     if (p === 'share') { if (body) no('Keys are added on the live site only.'); return { key: false, left: 100, plans: true }; } if (p === 'lastcopy') return { at: Date.now() - 6e7 }; if (p === 'back') no('Copies are made on the real site. Nothing was changed here.'); if (p === 'recover' || p === 'password') no('Passwords live on the real site. Go back and press Log in.');
     no();
   }

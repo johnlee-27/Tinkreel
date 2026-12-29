@@ -1,7 +1,7 @@
 // Everything the app asks the server for.
 import { randomUUID } from 'node:crypto';
 import { EMPTY, apply, change, data, files, readJSON, since, writeJSON } from '../lib/store.mjs';
-import { cleanCode, cookie, eid, guard, hashIt, invited, isOld, matches, newRecovery, oops, same, seal, session, sha, sign, weak, who } from '../lib/auth.mjs';
+import { cleanCode, cookie, crowded, eid, guard, hashIt, isOld, matches, newRecovery, oops, seal, session, sha, sign, weak, who } from '../lib/auth.mjs';
 import { goBack, last, wipeCopies } from '../lib/backup.mjs';
 import { kindOf } from '../lib/kind.mjs';
 import { MONTH_USD, ask, conf, hasShare, leftFor, testKey, usage } from '../lib/ai.mjs';
@@ -11,7 +11,7 @@ import { forget, tidy } from '../lib/jobs.mjs';
 import { bring, goTo, listOf } from '../lib/versions.mjs';
 import { prices } from '../lib/shop.mjs';
 import { put } from '../lib/thumb.mjs';
-import { leaveAll, newInvite, refresh, social } from '../lib/social.mjs';
+import { leaveAll, refresh, social } from '../lib/social.mjs';
 import { clean, pid } from '../lib/crew.mjs';
 
 const SETUP = '2b42c978c90decff1ab24afb3f3967a9a3c3eed2fa38bb32cd1d48e2b540fc99'; // hash of the one-time link that makes the first, owner account
@@ -35,15 +35,15 @@ const logged = async (u, st, extra = {}) => json({ me: { id: pid(u.id), name: u.
 
 // Saved ideas, and builds that did not come from one, that still have no picture.
 const needPic = st => Object.entries(st.docs).filter(([p, v]) => !v.d.thumb && (v.d.thumbTry || 0) < 2 && (p.startsWith('ideas/') ? v.d.a && !v.d.work : p.startsWith('projects/') && !v.d.idea)).map(([p]) => p.split('/')[1]).slice(0, 6);
-// Who can make an account: people with the owner's link (the campus), anyone, or nobody.
-const joinMode = cf => cf.owner ? cf.join || 'invite' : 'closed';
+// Anyone can make an account, unless the owner has closed the door in Settings.
+const joinMode = cf => cf.owner && cf.join !== 'closed' ? 'open' : 'closed';
 const routes = {
-  async 'GET hello'(c) { const cf = await conf(), s = await who(c.req); let me = null; if (s) { const u = await readJSON('user/' + s.e), st = u && await readJSON('state/' + s.uid); if (st && st.sv === s.sv) me = { id: pid(u.id), name: u.name, email: u.email, owner: !!u.owner }; } return json({ me, join: joinMode(cf), ready: !!cf.owner }); },
+  async 'GET hello'(c) { const [cf, s] = await Promise.all([conf(), who(c.req)]); let me = null; if (s) { const [u, st] = await Promise.all([readJSON('user/' + s.e), readJSON('state/' + s.uid)]); if (u && st && st.sv === s.sv) me = { id: pid(u.id), name: u.name, email: u.email, owner: !!u.owner }; } return json({ me, join: joinMode(cf), ready: !!cf.owner }); },
   async 'POST signup'({ b, ip }) {
     const email = str(b.email, 200).trim().toLowerCase(), name = clean(b.name, 30), cf = await conf(), first = !cf.owner && b.code && sha(str(b.code, 80)) === SETUP;
-    const mode = joinMode(cf); if (!first && mode === 'closed') throw oops(403, 'New accounts are closed right now.'); if (!first && mode === 'invite' && !(cf.invite && await invited(ip, () => same(str(b.invite, 40), cf.invite)))) throw oops(403, 'Tinkreel is only for VIT students right now. Ask a friend at VIT for the link.'); if (!first && b.age !== true) throw oops(400, 'Tick the box about your age first.');
+    const mode = joinMode(cf); if (!first && mode === 'closed') throw oops(403, 'New accounts are closed right now.'); if (!first && b.age !== true) throw oops(400, 'Tick the box about your age first.');
     if (!name) throw oops(400, 'Add your name.'); if (!isMail(email)) throw oops(400, 'That email doesn\'t look right.'); const poor = weak(b.password, name, email.split('@')[0]); if (poor) throw oops(400, poor);
-    if (!first) { const day = new Date().toISOString().slice(0, 10); let full = false; await change('day/signups', v => { if (v.day !== day) v = { day, n: 0 }; full = v.n >= 300; if (full) return undefined; v.n++; return v; }, {}); if (full) throw oops(429, 'Too many new accounts today. Try again tomorrow.'); }
+    if (!first) { await crowded(ip); const day = new Date().toISOString().slice(0, 10); let full = false; await change('day/signups', v => { if (v.day !== day) v = { day, n: 0 }; full = v.n >= 300; if (full) return undefined; v.n++; return v; }, {}); if (full) throw oops(429, 'Too many new accounts today. Try again tomorrow.'); }
     const e = eid(email), sd = first ? await readJSON('app/seed') : null, id = sd ? sd.id : randomUUID(), rec = newRecovery(), u = { id, eid: e, email, name, pw: await hashIt(str(b.password, 300)), rec: await hashIt(cleanCode(rec)), created: Date.now(), owner: !!first };
     const { modified } = await data().setJSON('user/' + e, u, { onlyIfNew: true }); if (!modified) throw oops(409, 'There is already an account with that email. Log in instead.');
     const st = await change('state/' + id, v => apply(v, [{ path: 'bench/me', op: v.docs['bench/me'] ? 'update' : 'set', data: { name } }], true), EMPTY);
@@ -136,10 +136,10 @@ const routes = {
   async 'POST thumbs'({ s, url }) { const st = await state(s), ids = needPic(st); if (ids.length) { await count(s, 'pack'); await work(url, { job: 'thumbs', uid: s.uid, ids }); } return json({ ids }); },
   async 'GET export'({ s }) { const st = await state(s), out = { app: 'Tinkreel', at: new Date().toISOString(), docs: Object.fromEntries(Object.entries(st.docs).map(([p, v]) => [p, v.d])), packs: {} }; for (const p of Object.keys(st.docs)) if (p.startsWith('ideas/')) { const k = await readJSON(`pack/${s.uid}/${p.slice(6)}`); if (k) out.packs[p.slice(6)] = k; } return new Response(JSON.stringify(out, null, 1), { headers: { 'content-type': 'application/json', 'content-disposition': 'attachment; filename="tinkreel.json"', 'cache-control': 'no-store' } }); },
 
-  async 'GET settings'({ s }) { await state(s); if (!s.own) throw oops(403, 'Only the owner can see this.'); let c = await conf(); if (!c.invite) c = await change('app/config', v => ({ ...v, invite: v.invite || newInvite() }), {}); const u = await usage(); return json({ join: joinMode(c), invite: c.invite || '', gemini: !!(c.gemini || process.env.RTB_GEMINI_KEY), apify: !!(c.apify || process.env.APIFY_TOKEN), used: u.usd || 0, max: MONTH_USD, calls: u.calls || 0, included: !!process.env.GEMINI_API_KEY, last: await readJSON('app/ai-last') }); },
+  async 'GET settings'({ s }) { await state(s); if (!s.own) throw oops(403, 'Only the owner can see this.'); const [c, u] = await Promise.all([conf(), usage()]); return json({ join: joinMode(c), gemini: !!(c.gemini || process.env.RTB_GEMINI_KEY), apify: !!(c.apify || process.env.APIFY_TOKEN), used: u.usd || 0, max: MONTH_USD, calls: u.calls || 0, included: !!process.env.GEMINI_API_KEY, last: await readJSON('app/ai-last') }); },
   async 'POST settings'({ s, b }) {
     await state(s); if (!s.own) throw oops(403, 'Only the owner can change this.'); const p = {};
-    if (['open', 'invite', 'closed'].includes(b.join)) p.join = b.join; if (b.join === 'invite' || b.newInvite) p.invite = b.newInvite || !(await conf()).invite ? newInvite() : (await conf()).invite; if (typeof b.gemini === 'string') { const k = b.gemini.trim(); if (k && !await testKey(k).catch(() => false)) throw oops(400, 'Google did not accept that key. Copy it again from AI Studio.'); p.gemini = k ? await seal(k) : ''; }
+    if (['open', 'closed'].includes(b.join)) p.join = b.join; if (typeof b.gemini === 'string') { const k = b.gemini.trim(); if (k && !await testKey(k).catch(() => false)) throw oops(400, 'Google did not accept that key. Copy it again from AI Studio.'); p.gemini = k ? await seal(k) : ''; }
     if (typeof b.apify === 'string') { const k = b.apify.trim(); if (k) { const r = await fetch('https://api.apify.com/v2/users/me', { headers: { authorization: 'Bearer ' + k } }).catch(() => ({})); if (!r.ok) throw oops(400, 'Apify did not accept that token. Copy it again.'); } p.apify = k ? await seal(k) : ''; }
     await change('app/config', v => ({ ...v, ...p }), {}); return routes['GET settings']({ s });
   },
@@ -158,11 +158,12 @@ function sameSite(req, url, name) {
   const o = req.headers.get('origin'), f = req.headers.get('sec-fetch-site'); if ((o && !(URL.canParse(o) && new URL(o).host === url.host)) || (f && f !== 'same-origin')) throw oops(403, 'Not allowed from here.');
   if (name === 'POST add' ? !req.headers.get('x-rtb') : !/^application\/json\s*(;|$)/i.test(req.headers.get('content-type') || '')) throw oops(name === 'POST add' ? 403 : 415, 'Not allowed from here.');
 }
+const BOSS = / (settings|people)$/;
 export default async (req, context) => {
   const url = new URL(req.url), name = `${req.method} ${url.pathname.replace(/^\/api\//, '')}`, fn = Object.hasOwn(routes, name) && routes[name];
   try {
     if (!fn || /--[\w-]+\.netlify\.app$/.test(url.hostname)) throw oops(404, 'Not found.'); if (req.method !== 'GET') sameSite(req, url, name);
-    let s = null; if (!OPEN.has(name)) { s = await who(req); if (!s) throw oops(401, 'Log in again.'); if (s.own) s.own = (await conf()).owner === s.uid; }
+    let s = null; if (!OPEN.has(name)) { s = await who(req); if (!s) throw oops(401, 'Log in again.'); if (s.own && BOSS.test(name)) s.own = (await conf()).owner === s.uid; }
     const b = req.method === 'POST' && name !== 'POST add' ? await req.json().catch(() => ({})) : {}; return wrap(await fn({ req, url, s, ip: context && context.ip, b: b && typeof b === 'object' && !Array.isArray(b) ? b : {}, q: url.searchParams }));
   } catch (e) { if (!e.status) console.log(name, e.stack || e); return wrap(json({ error: e.status ? e.message : 'Something went wrong on the server. Try again.', code: e.code }, e.status || 500)); }
 };

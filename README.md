@@ -33,7 +33,7 @@ Post a project and say who you need: someone for the code, the case or the repor
 
 A profile shows up to three projects, up to five skills and whether the person wants a team. The skill levels come from what they have built, not from what they claim. If a project is for a competition or an exhibition, the post says where and when.
 
-Everyone has a private bench. Emails are never shown, and a contact only goes to people in the same team. It is kept to one campus for now, so only people with the owner's link can sign up. The owner can open it to anyone, or close it.
+Everyone has a private bench. Emails are never shown, and a contact only goes to people in the same team. Signing up takes an email and a password. The owner can close new sign-ups in Settings.
 
 ## Kept safe
 

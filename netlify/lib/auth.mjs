@@ -15,7 +15,6 @@ export const isOld = rec => !rec.n || rec.n < COST.n;
 const ALPHA = 'ABCDEFGHJKMNPQRSTVWXYZ23456789';
 export const newRecovery = () => Array.from({ length: 4 }, () => Array.from(randomBytes(5), b => ALPHA[b % ALPHA.length]).join('')).join('-');
 export const cleanCode = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 60);
-export const same = (a, b) => timingSafeEqual(Buffer.from(sha(String(a))), Buffer.from(sha(String(b))));
 
 // The passwords people try first.
 const COMMON = new Set('password passw0rd p@ssword p@ssw0rd qwerty qwertyui qwertyuiop asdfgh asdfghjk asdfghjkl zxcvbn zxcvbnm iloveyou admin administrator welcome letmein monkey dragon football cricket baseball superman batman spiderman princess sunshine india indian hindustan mumbai bombay krishna radhakrishna ganesh ganpati jaimatadi jaishreeram jaihind omsairam sairam shivshakti mahadev lakshmi abcdef abcdefg abcdefgh abcd1234 a1b2c3d4 1q2w3e4r 1qaz2wsx q1w2e3r4 student college school teacher vidyalankar tinkreel engineer engineering electronics arduino raspberry google facebook instagram whatsapp youtube samsung pokemon naruto master shadow michael rohit virat viratkohli kohli dhoni sachin tendulkar test testing tester hello helloworld secret changeme default computer internet'.split(' '));
@@ -59,7 +58,8 @@ export async function guard(key, ip, work) {
   const at = near(ip), by = area(ip), [a, b] = await Promise.all([take('who ' + key, 40, by, 8), take('ip ' + at, 60)]); if (!a || !b) throw busy();
   const ok = await work(); if (ok) await Promise.all([give('who ' + key, by), give('ip ' + at)]); return ok;
 }
-export async function invited(ip, work) { const at = 'link ' + near(ip); if (!await take(at, 30)) throw busy(); const ok = work(); if (ok) await give(at); return ok; }
+// New accounts from one place: enough for a class on the same Wi-Fi, not for a script.
+export async function crowded(ip) { if (!await take('new ' + near(ip), 40, '', 0, 36e5)) throw oops(429, 'Too many new accounts from this network. Try again in an hour.'); }
 
 // Keys the owner adds in Settings are encrypted before they are stored, and never sent back to a browser.
 const boxKey = s => createHash('sha256').update('box:' + s).digest();
