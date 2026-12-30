@@ -173,7 +173,7 @@ const acts = {
   tkBack(b) { const id = openId; tryIt(async () => { const r = await Net.call('version', { id, use: +b.dataset.v, rev: Net.rev }); packKey = ''; Net.merge(r); if (openId !== id) return; S.tk.vers = r.vers; drop3d(); say(`Back on version ${r.vers.cur}.`); }, 'tk'); }, async tkSample() { S.tk.paste = await (await fetch('sample.txt')).text(); render(true); say('This is what an AI could send back. Press See what changes.'); },
   join(b) { const k = b.dataset.k; tryIt(async () => { S.conf = await Net.call('settings', { join: k }); say(k === 'open' ? 'New people can make an account.' : 'Nobody new can make an account now.'); render(true); }); },
   crPeople0() { tryIt(async () => { await part('community'); await part('profile'); S.crewReady = true; acts.crPeople(); }); },
-  look(b) { Look.set(b.dataset.k); looks(); render(true); }, closing() { S.closing = !S.closing; render(true); }, goBack() { if (S.sure !== 'back') { S.sure = 'back'; return render(true); } S.sure = null; tryIt(async () => { await Net.settle(); Net.merge(await Net.call('back', { rev: Net.rev })); packs.clear(); say('Your projects are back as they were in the last copy.'); render(true); }); }, async install() { const p = S.install; if (!p) return; p.prompt(); await p.userChoice; S.install = null; render(true); },
+  tryNote(b) { scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' }); inApp(b.dataset.k === 'i' ? 'iPhone Instagram' : 'Android Instagram', true); }, look(b) { Look.set(b.dataset.k); looks(); render(true); }, closing() { S.closing = !S.closing; render(true); }, goBack() { if (S.sure !== 'back') { S.sure = 'back'; return render(true); } S.sure = null; tryIt(async () => { await Net.settle(); Net.merge(await Net.call('back', { rev: Net.rev })); packs.clear(); say('Your projects are back as they were in the last copy.'); render(true); }); }, async install() { const p = S.install; if (!p) return; p.prompt(); await p.userChoice; S.install = null; render(true); },
   async logout() { if (Net.waiting && !confirm('Some changes have not gone up yet. Log out anyway?')) return; try { await Net.call('logout', {}); } catch { return say('Connect to the internet to log out.', true); } await leave(); }
 };
 // Whoever logs in next on this device must not find anything of the person before.
@@ -248,9 +248,25 @@ async function pictures() {
 async function carryOn() { if (!Net.me || !Net.fresh || !navigator.onLine) return; for (const [id, i] of [...S.ideas]) if (i.work && !working(i)) try { Net.merge(await Net.call('resume', { id, rev: Net.rev })); render(); } catch {} }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(carryOn, 2500); });
 
+// ---------- opened inside another app ----------
+// Instagram and others open links in a small browser of their own. A login there is not kept, and the app can't be installed from it.
+const inside1 = (u = navigator.userAgent) => { const a = [[/Instagram/, 'Instagram'], [/FBAN|FBAV|FB_IAB/, 'Facebook'], [/LinkedInApp/, 'LinkedIn'], [/Snapchat/, 'Snapchat']].find(([re]) => re.test(u)); return a ? a[1] : /; wv\)/.test(u) ? 'another app' : ''; };
+function inApp(u = navigator.userAgent, again) {
+  const el = $('inapp'), name = inside1(u), apple = /iPhone|iPad|iPod/.test(u); let shut0 = again === undefined; if (shut0) try { shut0 = !!localStorage.getItem('inapp'); } catch { shut0 = false; }
+  if (!name || (again === undefined && (window.DRAFT || shut0))) { el.hidden = true; return; } const by = (k, t) => `<button class="link" data-k="${k}">${t}</button>`, hand = `tap the three dots at the top, then Open in browser. ${by('copy', 'Copy the link')}`;
+  el.innerHTML = `<p>You are inside ${name}. ${apple ? `Open in Safari to stay logged in and install the app: ${hand}` : `${by('go', 'Open in Chrome')} to stay logged in and install the app.<span hidden> If nothing opened, ${hand}</span>`}</p><button class="x" data-k="shut" aria-label="Close this note">${ic('x')}</button>`; el.hidden = false;
+  el.onclick = e => {
+    const b = e.target.closest('button'), here = `${location.origin}/${S.next || location.hash}`; if (!b) return; if (b.dataset.k === 'shut') { el.hidden = true; try { localStorage.setItem('inapp', '1'); } catch {} return; }
+    if (b.dataset.k === 'copy') return copy(window.DRAFT ? 'https://tinkreel.netlify.app/' : here);
+    // Some apps don't let the button through. If nothing has opened a moment later, it says how to do it by hand.
+    const stuck = () => { if (!document.hidden) el.querySelector('span').hidden = false; }; if (window.DRAFT) { say('On the real site this opens Chrome. If the app blocks that, the note adds this.'); return stuck(); }
+    location.href = `intent://${here.replace(/^https?:\/\//, '')}#Intent;scheme=https;package=com.android.chrome;end`; setTimeout(stuck, 1800);
+  };
+}
+
 // ---------- start ----------
 (async () => {
-  Back.settle();
+  Back.settle(); inApp();
   document.querySelectorAll('.logo').forEach(a => a.insertAdjacentHTML('afterbegin', bot('happy')));
   const q = new URLSearchParams(location.search); if (q.has('url') || q.has('text') || q.has('title')) { const t = [q.get('url'), q.get('text'), q.get('title')].filter(Boolean).join('\n'), u = links(t); try { sessionStorage.setItem('share', (u.length ? u : [t]).join(' ')); } catch {} history.replaceState(null, '', '/#dash'); }
   Net.on(() => { lookForAlerts(); render(); }, () => { empty(); S.next = location.hash; render(true); }, (tmp, v) => { if (v.dup) say('One of the links you saved offline was already here.'); });
