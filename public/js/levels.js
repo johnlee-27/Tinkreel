@@ -6,7 +6,7 @@ globalThis.Levels = (() => {
   // earlier batches had instead is in WAS: branch, the last batch it applies to, semester. Started from PEAK by Rachit Shrirame (MIT licence) and
   // checked against VIT's own files. The full list, its licence and the sources are in docs/vit-subjects.md.
   const LIST = {
-    extc: ['Basic Electrical & Electronics+, Structured Programming+, Mechanics+', 'Logic Circuits+, Object Oriented Programming+, Engineering Graphics+', 'Electronic Devices & Circuits+', 'Integrated Circuits+, Microcontrollers+, Mini Project (Hardware)+, Signals & Systems+, Principles of Communication+', 'Digital Signal Processing+, Digital Communication+, Antennas+', 'Mobile Communication+, RF & Microwave+, Computer Networks+', '', ''],
+    extc: ['Basic Electrical & Electronics+, Structured Programming+, Mechanics+', 'Logic Circuits+, Object Oriented Programming+, Engineering Graphics+', 'Electronic Devices & Circuits+', 'Integrated Circuits+, Microcontrollers+, Signals & Systems+, Mini Project (Hardware)+, Principles of Communication+', 'Digital Signal Processing+, Digital Communication+, Antennas+', 'Mobile Communication+, RF & Microwave+, Computer Networks+', '', ''],
     excs: ['Digital Logic Circuits+, Structured Programming+, Mechanics+', 'Object Oriented Programming+, Engineering Graphics+', 'Electronic Devices & Circuits+, Circuit Analysis+, Python Programming+', 'Control Systems+, Signals & Systems+', 'Microcontrollers+, Mini Project+', 'Analog & Digital Communication+', 'Image Processing+, Computer Networks+', ''],
     cmpn: ['Microprocessor & Assembly+, Digital Logic Circuits+, Structured Programming+, Engineering Graphics+', 'Object Oriented Programming+', '', 'Python Programming+', 'Computer Networks+, Artificial Intelligence+', 'Machine Learning+', 'Machine Vision+', ''],
     inft: ['Microprocessor & Assembly+, Digital Logic Circuits+, Structured Programming+', 'Object Oriented Programming+, Engineering Graphics+', 'Microcontrollers+', 'Computer Networks+, Python Programming+', '', 'Machine Learning+', '', ''],
@@ -25,7 +25,8 @@ globalThis.Levels = (() => {
   const joined = (sem, now) => { const d = new Date(now); return d.getUTCFullYear() - (d.getUTCMonth() < 5 ? 1 : 0) - Math.floor((sem - 1) / 2); }, taught = (b, y, s) => { const w = WAS.find(x => x[0] === b && x[2] === s && y <= x[1]), t = w ? w[3] : LIST[b][s - 1]; return t ? t.split(', ') : []; };
   // A finished subject gives "Seen it", or "Done with a guide" if it had a lab, and a later one on the same skill adds a level, up to "Can do alone".
   // While its semester is still running it is only "Seen it". Going further takes builds.
-  function learnt(b, sem, y = joined(sem, Date.now())) {
+  const known = new Map(), learnt = (b, sem, y = joined(sem, Date.now())) => { const k = b + sem + y; if (!known.has(k)) known.set(k, work(b, sem, y)); return { ...known.get(k) }; };
+  function work(b, sem, y) {
     const out = {}; for (const k of KEYS) { const g = +((GUESS[k] || (LIST[b] ? '' : OTHER[k]) || '')[sem - 1] || 0); out[k] = { v: g, from: g ? 'A careful guess' : 'No subject on it yet', by: 'sem' }; } if (!LIST[b]) return out;
     for (let s = 1; s <= sem; s++) { const was = Object.fromEntries(KEYS.map(k => [k, out[k].v])); for (const t of taught(b, y, s)) { const lab = t.endsWith('+'), name = lab ? t.slice(0, -1) : t; for (const x of TEACH[name].split(' ')) { const k = x.replace('~', ''), v = s === sem || x !== k ? 1 : Math.min(3, Math.max(lab ? 2 : 1, was[k] + 1)); if (v > out[k].v) out[k] = { v, from: `From ${name}, ${s === sem ? 'this semester' : 'semester ' + s}`, by: 'sem' }; } } } return out;
   }

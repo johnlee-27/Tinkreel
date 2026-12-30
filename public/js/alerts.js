@@ -30,7 +30,7 @@ const Alerts = (() => {
       : st === 'cannot' ? `<h3>This browser can't show alerts</h3><p class="soft">${inside1() ? 'Open Tinkreel in Chrome or Safari, and turn them on there.' : 'Chrome, Edge, Firefox and Safari can. Open Tinkreel in one of those, and turn them on there.'}</p>`
       : st === 'blocked' ? '<h3>Alerts are blocked for Tinkreel</h3><p class="soft">Allow notifications for this site in your browser\'s site settings, then come back here.</p>'
       : `<label class="ck sw"><input type="checkbox" id="alertsOn" ${on ? 'checked' : ''} ${busy ? 'disabled' : ''}><span><b>Alerts on this device</b><small>${what}</small></span></label>${sample}${on ? '<button class="link" data-act="alertTry">Send one now to try it</button>' : ''}`;
-    return `<div class="card">${body}${DR ? `<p class="soft sm drf">Only in this draft: see what shows <button class="link" data-act="alertShow" data-k="iphone">on an iPhone</button>, <button class="link" data-act="alertShow" data-k="blocked">when alerts are blocked</button>${show ? ', or <button class="link" data-act="alertShow" data-k="">the switch again</button>' : ''}.</p>` : ''}</div>`;
+    return `<div class="card">${body}${DR ? `<p class="soft sm drf">Only in this draft: see what shows <button class="link" data-act="alertShow" data-k="iphone">on an iPhone</button>, or <button class="link" data-act="alertShow" data-k="blocked">when alerts are blocked</button>${show ? '. Then go back to <button class="link" data-act="alertShow" data-k="">the switch</button>' : ''}.</p>` : ''}</div>`;
   }
   return { view, flip, attempt, sync, off, get here() { return !!get(KEY); }, address: async () => { try { return (await mine() || {}).endpoint; } catch {} }, show(k) { show = k; render(true); } };
 })();
