@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { EMPTY, apply, change, data, files, readJSON, since, writeJSON } from '../lib/store.mjs';
 import { cleanCode, cookie, crowded, eid, guard, hashIt, isOld, matches, newRecovery, oops, seal, session, sha, sign, weak, who } from '../lib/auth.mjs';
 import { goBack, last, wipeCopies } from '../lib/backup.mjs';
+import { buzz, forgetAll, turnOff, turnOn } from '../lib/alerts.mjs';
+import { keys as pushKeys } from '../lib/push.mjs';
 import { kindOf } from '../lib/kind.mjs';
 import { MONTH_USD, ask, conf, hasShare, leftFor, testKey, usage } from '../lib/ai.mjs';
 import { chat, KEYS, rate } from '../lib/prompts.mjs';
@@ -19,7 +21,7 @@ const json = (v, status = 200, headers = {}) => new Response(JSON.stringify(v), 
 const arr = v => Array.isArray(v) ? v : [], str = (v, n) => String(v ?? '').slice(0, n), ID = /^[\w-]{4,48}$/;
 const CDN = 'https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com', PAGE = `sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: ${CDN}; style-src 'unsafe-inline' ${CDN} https://fonts.googleapis.com; font-src data: ${CDN} https://fonts.gstatic.com; img-src data: blob:; media-src data: blob:; connect-src data: blob: ${CDN}; worker-src blob:; form-action 'none'; base-uri 'none'; frame-ancestors 'self'`;
 const isMail = e => /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/.test(e) && e.length < 200;
-const LIMITS = { own: { read: 60, pack: 40, ask: 120, look: 40, post: 20, join: 60, inv: 40, prof: 80, say: 600, copy: 60, shop: 120, key: 30, file: 200 }, other: { read: 8, pack: 6, ask: 25, look: 6, post: 6, join: 25, inv: 15, prof: 40, say: 300, copy: 20, shop: 15, key: 8, file: 40 } };
+const LIMITS = { own: { read: 60, pack: 40, ask: 120, look: 40, post: 20, join: 60, inv: 40, prof: 80, say: 600, copy: 60, shop: 120, key: 30, file: 200, bell: 60, buzz: 10 }, other: { read: 8, pack: 6, ask: 25, look: 6, post: 6, join: 25, inv: 15, prof: 40, say: 300, copy: 20, shop: 15, key: 8, file: 40, bell: 30, buzz: 5 } };
 
 async function count(s, k) { // daily limits, so one person can't use up everybody's AI
   const day = new Date(Date.now() + 198e5).toISOString().slice(0, 10), max = LIMITS[s.own ? 'own' : 'other'][k]; let over = false;
@@ -58,14 +60,14 @@ const routes = {
     if (!await guard('r' + e, ip, async () => { u = await readJSON('user/' + e); return matches(cleanCode(b.recovery), u && u.rec); })) throw oops(401, 'That email and recovery code don\'t match.'); if (u.off) throw oops(403, 'This account is switched off. Ask the person who runs the site.');
     const rec = newRecovery(), pw = await hashIt(str(b.password, 300)), hid = await hashIt(cleanCode(rec)); await change('user/' + e, v => v.id ? { ...v, pw, rec: hid } : undefined, {}); const st = await change('state/' + u.id, v => { v.sv++; return v; }, EMPTY); return logged(u, st, { recovery: rec });
   },
-  async 'POST logout'() { return json({ ok: true }, 200, { 'set-cookie': cookie('', 0) }); },
+  async 'POST logout'({ req, b }) { if (typeof b.e === 'string') { const s = await who(req); if (s) await turnOff(s.uid, b.e).catch(() => {}); } return json({ ok: true }, 200, { 'set-cookie': cookie('', 0) }); },
   async 'POST password'({ s, b, ip }) {
     await state(s); const u = await readJSON('user/' + s.e); if (!await guard(s.e, ip, () => matches(str(b.old, 300), u && u.pw))) throw oops(401, 'The current password isn\'t right.'); const poor = weak(b.password, u.name, u.email.split('@')[0]); if (poor) throw oops(400, poor);
     const pw = await hashIt(str(b.password, 300)); await change('user/' + s.e, v => v.id ? { ...v, pw } : undefined, {}); return logged(u, await change('state/' + s.uid, v => { v.sv++; return v; }, EMPTY));
   },
   async 'POST close'({ s, b, ip }) {
     const st = await state(s), u = await readJSON('user/' + s.e); if (!await guard(s.e, ip, () => matches(str(b.password, 300), u && u.pw))) throw oops(401, 'The password isn\'t right.');
-    for (const p of Object.keys(st.docs)) if (p.startsWith('ideas/')) await forget(s.uid, p.slice(6)); else if (p.startsWith('projects/')) await files().delete(`thumb/${s.uid}/${p.slice(9)}`); await Promise.all([leaveAll(s.uid), wipeCopies(s.uid)]); await Promise.all(['state/' + s.uid, 'user/' + s.e, 'day/' + s.uid].map(k => data().delete(k))); if (s.own) await change('app/config', v => { delete v.owner; v.join = 'closed'; return v; }, {});
+    for (const p of Object.keys(st.docs)) if (p.startsWith('ideas/')) await forget(s.uid, p.slice(6)); else if (p.startsWith('projects/')) await files().delete(`thumb/${s.uid}/${p.slice(9)}`); await Promise.all([leaveAll(s.uid), wipeCopies(s.uid), forgetAll(s.uid)]); await Promise.all(['state/' + s.uid, 'user/' + s.e, 'day/' + s.uid].map(k => data().delete(k))); if (s.own) await change('app/config', v => { delete v.owner; v.join = 'closed'; return v; }, {});
     return json({ ok: true }, 200, { 'set-cookie': cookie('', 0) });
   },
 
@@ -143,6 +145,12 @@ const routes = {
     if (typeof b.apify === 'string') { const k = b.apify.trim(); if (k) { const r = await fetch('https://api.apify.com/v2/users/me', { headers: { authorization: 'Bearer ' + k } }).catch(() => ({})); if (!r.ok) throw oops(400, 'Apify did not accept that token. Copy it again.'); } p.apify = k ? await seal(k) : ''; }
     await change('app/config', v => ({ ...v, ...p }), {}); return routes['GET settings']({ s });
   },
+  // Alerts on this one device. The browser asks for the site's public key, then hands over its own address.
+  async 'GET push'({ s }) { await state(s); return json({ key: (await pushKeys()).pub }); },
+  async 'POST push'({ s, b }) {
+    await state(s); if (b.do === 'on') { await count(s, 'bell'); await turnOn(s.uid, s.sv, b.sub); return json({ on: true }); } if (b.do === 'off') { await turnOff(s.uid, b.e); return json({ on: false }); } if (b.do !== 'try' || typeof b.e !== 'string') throw oops(400, 'That is not possible.');
+    await count(s, 'buzz'); if (!await buzz(s.uid, { t: 'Alerts are on', b: 'You will hear from Tinkreel 7, 3 and 1 day before a project is due.', u: '#settings', g: 'try' }, { only: b.e, ttl: 600 })) throw oops(502, 'It could not be sent. Turn the switch off and on again.'); return json({ ok: true });
+  },
   // Last night's copy of your projects, in case something was deleted or changed by mistake.
   async 'GET lastcopy'({ s }) { await state(s); return json({ at: await last(s.uid) }); },
   async 'POST back'({ s, b }) { await state(s); await count(s, 'file'); const st = await goBack(s.uid); if (!st) throw oops(404, 'There is no copy yet. The first one is made tonight.'); await refresh(s.uid, st); return json(since(st, +b.rev || 0)); }
@@ -164,7 +172,7 @@ export default async (req, context) => {
   try {
     if (!fn || /--[\w-]+\.netlify\.app$/.test(url.hostname)) throw oops(404, 'Not found.'); if (req.method !== 'GET') sameSite(req, url, name);
     let s = null; if (!OPEN.has(name)) { s = await who(req); if (!s) throw oops(401, 'Log in again.'); if (s.own && BOSS.test(name)) s.own = (await conf()).owner === s.uid; }
-    const b = req.method === 'POST' && name !== 'POST add' ? await req.json().catch(() => ({})) : {}; return wrap(await fn({ req, url, s, ip: context && context.ip, b: b && typeof b === 'object' && !Array.isArray(b) ? b : {}, q: url.searchParams }));
+    const b = req.method === 'POST' && name !== 'POST add' ? await req.json().catch(() => ({})) : {}; return wrap(await fn({ req, url, s, ip: context && context.ip, later: p => { const q = p.catch(e => console.log('later', e.message)); if (context && context.waitUntil) context.waitUntil(q); return context && context.waitUntil ? undefined : q; }, b: b && typeof b === 'object' && !Array.isArray(b) ? b : {}, q: url.searchParams }));
   } catch (e) { if (!e.status) console.log(name, e.stack || e); return wrap(json({ error: e.status ? e.message : 'Something went wrong on the server. Try again.', code: e.code }, e.status || 500)); }
 };
 export const config = { path: '/api/*', excludedPath: ['/api/login', '/api/signup', '/api/recover'], rateLimit: { windowLimit: 480, windowSize: 60, aggregateBy: ['ip', 'domain'] } };

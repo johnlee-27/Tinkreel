@@ -35,11 +35,15 @@ A profile shows up to three projects, up to five skills and whether the person w
 
 Everyone has a private bench. Emails are never shown, and a contact only goes to people in the same team. Signing up takes an email and a password. The owner can close new sign-ups in Settings.
 
+## Tells you before it is due
+
+Turn on alerts for a phone in Settings, and it tells you 7, 3 and 1 day before a project is due, at six in the evening. It also tells you when someone asks to join your team or answers you, and nothing else. Alerts go from this site's own server straight to your browser's push service, sealed so only your device can read them.
+
 ## Kept safe
 
 Passwords are stored only as slow, salted hashes. Guessing locks out after eight tries, even when they all arrive at once. Nobody can read or change another person's bench, and links, files and plans from strangers are treated as harmful until checked. Projects are copied every night, so a mistake can be undone.
 
-`npm test` attacks the server in 150 ways each time, from guessed passwords to files that pretend to be videos.
+`npm test` attacks the server in 200 ways each time, from guessed passwords to files that pretend to be videos and alerts aimed at someone else's phone.
 
 ## Get your own circuit board
 
@@ -108,10 +112,11 @@ The app is plain HTML, CSS and JavaScript with no build step. Netlify Functions 
 | `public/js/cad.js` | Cuts the printable parts and the case |
 | `public/js/tinker.js` | Exports a project and reads a changed one back |
 | `public/js/community.js`, `profile.js` | Posts, teams and messages, and the profile of each person |
-| `public/js/levels.js` | Branches, skills and team roles. The server uses the same file |
-| `netlify/functions/` | `api` answers the app, `door` guards logging in, `nightly` starts the copies, `work` does the slow jobs, `clip` hands the AI one video at a time |
+| `public/js/levels.js` | Branches, [subjects](docs/vit-subjects.md), skills and team roles. The server uses the same file |
+| `netlify/functions/` | `api` answers the app, `door` guards logging in, `nightly` starts the copies, `evening` the deadline alerts, `work` does the slow jobs, `clip` hands the AI one video at a time |
 | `netlify/lib/crew.mjs`, `profile.mjs` | The rules of the community: who can do what, and who sees what |
 | `netlify/lib/auth.mjs`, `backup.mjs` | Accounts, locking out guesses, and the nightly copies |
+| `netlify/lib/push.mjs`, `alerts.mjs` | Sends alerts to a device, and decides who gets one and when |
 | `netlify/lib/` | Reads posts, asks the AI, checks prices, and stores everything in Netlify Blobs |
 | `test/` | Every check, with a few sample projects. `npm run test:all` also clicks through every page, and needs Google Chrome, Python and `pip install playwright` |
 | `tools/` | Release script, draft builder, and the scripts that draw the robot, the icons and these pictures |

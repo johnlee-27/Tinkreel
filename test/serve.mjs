@@ -3,6 +3,8 @@ import http from 'node:http'; import { readFile } from 'node:fs/promises'; impor
 import { randomUUID } from 'node:crypto'; import { EMPTY, apply, change, useFake, writeJSON } from '../netlify/lib/store.mjs'; import { useFakeAI } from '../netlify/lib/ai.mjs'; import { sha } from '../netlify/lib/auth.mjs'; import { answer } from './answers.mjs';
 import { bump, mem, mk } from './mem.mjs';
 const root = join(fileURLToPath(import.meta.url), '../../public');
+// Alerts never leave this machine: they are only counted here.
+const rang = [], web = globalThis.fetch; globalThis.fetch = (u, o) => String(u).startsWith('https://fcm.googleapis.com/') ? (rang.push(String(u)), Promise.resolve(new Response(null, { status: 201 }))) : web(u, o);
 useFake(mk); if (!process.env.REAL) useFakeAI(answer);
 const src = (await readFile(new URL('../netlify/functions/api.mjs', import.meta.url), 'utf8')).replace(/const SETUP = '[^']*'/, `const SETUP = '${sha('test-code')}'`); const { writeFile, rm } = await import('node:fs/promises'); const tmp = new URL('../netlify/functions/_api.test.mjs', import.meta.url); await writeFile(tmp, src); const api = (await import(tmp)).default; await rm(tmp); const worker = (await import('../netlify/functions/work.mjs')).default;
 const clip = (await import('../netlify/functions/clip.mjs')).default; const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.webmanifest': 'application/manifest+json' };
@@ -17,6 +19,7 @@ const srv = http.createServer(async (q, r) => {
       const a = await (path.startsWith('/clip/') ? clip : api)(req, { ip: q.headers['x-test-ip'] || '127.0.0.1' }); r.writeHead(a.status, Object.fromEntries(a.headers)); if (a.body) for await (const c of a.body) r.write(c); return r.end();
     }
     if (path === '/test/released') { process.env.URL = `http://${q.headers.host}`; await (await import('../netlify/functions/deploy-succeeded.mjs')).default(); return r.end('ok'); }
+    if (path === '/test/rang') return r.end(JSON.stringify(rang)); if (path === '/test/evening') return r.end(String(await (await import('../netlify/lib/alerts.mjs')).evening()));
     if (path === '/test/bare') { for (const [k, c] of mem) if (k.startsWith('bench|state/')) { const v = JSON.parse(c.v); for (const d of Object.values(v.docs)) { delete d.d.thumb; delete d.d.thumbTry; } mem.set(k, { ...c, v: JSON.stringify(v), etag: bump() }); } return r.end('ok'); }
     // Puts projects straight into storage: into the first account before it exists, or into somebody's by name.
     if (path === '/test/seed' || path === '/test/plant') {

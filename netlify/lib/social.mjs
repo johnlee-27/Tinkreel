@@ -5,6 +5,7 @@ import { EMPTY, apply, change, data, files, readJSON, since, writeJSON } from '.
 import { cleanCode, hashIt, newRecovery, oops, seal } from './auth.mjs';
 import { conf, leftFor, testKey } from './ai.mjs';
 import { tidy } from './jobs.mjs';
+import { teamwork } from './alerts.mjs';
 import * as Crew from './crew.mjs';
 import * as Prof from './profile.mjs';
 const Levels = globalThis.Levels;
@@ -48,7 +49,7 @@ export const social = ({ json, state, count }) => ({
     const { model, wiring, code, steps, review } = pack || {}; await writeJSON('postproj/' + pid, { a, url: it && /^https:\/\//.test(it.url || '') ? str(it.url, 400) : '', pack: { model, wiring, code, steps, review } });
     await writeJSON('post/' + pid, p); await Promise.all([list(p), note(s.uid, v => toggle(v.posts, pid, true)), refresh(s.uid, st)]); return json({ id: pid, ...await shown(p, s) });
   },
-  async 'POST crew'({ s, b }) {
+  async 'POST crew'({ s, b, later }) {
     const st = await state(s), id = str(b.id, 48), k = { ask: 'join', q: 'join', say: 'say', task: 'say', invite: 'inv' }, kind = typeof b.do === 'string' && Object.hasOwn(k, b.do) && k[b.do], I = me(s, st, s.own), docs = docsOf(st); if (kind) await count(s, kind); delete b.to;
     if (b.do === 'ask' || b.do === 'q') { const p = await post(id); if ((await mineOf(p.by.uid)).blocked.includes(s.uid)) throw oops(403, 'This person is not taking requests from you.'); }
     if (b.do === 'ask') { b.lv = Levels.fit(b.role, Levels.skills({ ...docs['bench/me'], semester: I.sem }, Object.entries(docs).filter(([x]) => x.startsWith('projects/')).map(([, d]) => d))); await refresh(s.uid, st); }
@@ -61,7 +62,7 @@ export const social = ({ json, state, count }) => ({
     const I0 = (was.invs || []).map(x => x.uid), I1 = (p.invs || []).map(x => x.uid); for (const u of I1) if (!I0.includes(u)) side.push(note(u, v => toggle(v.inv, id, true))); for (const u of I0) if (!I1.includes(u)) side.push(note(u, v => toggle(v.inv, id, false)));
     for (const m of was.team) if (!p.team.some(x => x.uid === m.uid)) side.push(note(m.uid, v => toggle(v.in, id, false))); if (b.do === 'no') { const r = was.reqs.find(x => x.id === b.req); if (r) side.push(note(r.uid, v => toggle(v.asked, id, false))); }
     if (b.do === 'report') { const c = await conf(); if (c.owner && c.owner !== s.uid) side.push(ping(c.owner, { id: 'report-' + id, title: 'Someone reported a post', text: `${p.title}. Look at it under Settings, People.` }, id)); }
-    await Promise.all([...side, ...tell.map(t => ping(t.to, t, id))]); return json(await shown(p, s));
+    await Promise.all([...side, ...tell.map(t => ping(t.to, t, id))]); await later(teamwork(b.do, s.uid, p, tell)); return json(await shown(p, s));
   },
   // Take a shared plan into your own projects. It is already made and checked, so this uses no AI at all.
   async 'POST copy'({ s, b }) {
