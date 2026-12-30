@@ -1,5 +1,5 @@
 // Keeps the app on the phone, so it opens at once and works with no signal.
-const V = '2a26e920fc';
+const V = 'b8528d7e17';
 const SHELL = ['/', '/style.css', '/viewer.css', '/robot.webp', '/joint.webp', '/manifest.webmanifest', '/icons/icon.svg', '/icons/badge.png', '/fonts/head.woff2', '/fonts/figtree.woff2', '/fonts/figtree-rs.woff2', '/fonts/mono.woff2', ...['theme', 'check', 'proof', 'draw', 'core', 'sync', 'viewer', 'share3d', 'tinker', 'made', 'views', 'film', 'app', 'pcb', 'pcbfiles', 'kicad', 'cad', 'makeprompt', 'pcb-work', 'safety', 'community', 'profile', 'levels', 'alerts'].map(f => `/js/${f}.js`)];
 self.addEventListener('install', e => e.waitUntil(caches.open('app-' + V).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
 // A page that opened from the copy before this one loads again, so nobody is left looking at the old version.

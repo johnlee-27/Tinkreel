@@ -25,12 +25,15 @@ const contacts = async (p, uid) => { if (!Crew.inTeam(p, uid)) return {}; const 
 // ---------- profiles ----------
 // Each person's page is kept ready made, so looking at a request is one small read. It is made again whenever their bench changes.
 const docsOf = st => Object.fromEntries(Object.entries(st.docs).map(([k, v]) => [k, v.d]));
-export async function refresh(uid, st) {
+export async function refresh(uid, st, quiet) {
   st ||= await readJSON('state/' + uid); if (!st || !st.rev) return null; const f = Prof.faceOf(uid, docsOf(st)), key = 'face/' + f.id, was = await readJSON(key); if (was && was.off) f.off = true; if (was && JSON.stringify(was) === JSON.stringify(f)) return f;
-  await writeJSON(key, f); const on = f.set && !f.off && f.now !== 'no', had = was && was.set && !was.off && was.now !== 'no'; if (on || had) await change('people', v => ({ list: [...(on ? [{ ...Prof.mini(f), o: uid, at: Date.now() }] : []), ...arr(v.list).filter(x => x.o !== uid)].slice(0, 600) }), { list: [] }); return f;
+  await writeJSON(key, f); const on = f.set && !f.off && f.now !== 'no', had = was && was.set && !was.off && was.now !== 'no'; if (on || had) await change('people', v => { const l = arr(v.list), i = l.findIndex(x => x.o === uid), me = { ...Prof.mini(f), o: uid, at: quiet && i >= 0 ? l[i].at : Date.now() }; if (quiet && on && i >= 0) return { list: l.with(i, me) }; return { list: [...(on ? [me] : []), ...l.filter(x => x.o !== uid)].slice(0, 600) }; }, { list: [] }); return f;
 }
-const faceBy = async id => { const f = /^[a-z0-9]{6,14}$/.test(id) && await readJSON('face/' + id); if (!f || f.off) throw oops(404, 'That profile is not here any more.'); return f; };
-const minis = async uids => Object.fromEntries((await Promise.all([...new Set(uids)].map(async u => { const f = await readJSON('face/' + Crew.pid(u)) || await refresh(u); return f && !f.off && [f.id, Prof.mini(f)]; }))).filter(Boolean));
+const fresh = async f => f && f.uid && f.r !== Prof.RULES ? await refresh(f.uid, null, true).catch(() => null) || f : f;
+// After a release, and every night: pages made by older rules are made again, without moving anyone up the list.
+export async function freshen() { const { blobs } = await data().list({ prefix: 'face/' }); let n = 0; for (const { key } of blobs) { const f = await readJSON(key); if (f && f.uid && f.r !== Prof.RULES) n += +!!await refresh(f.uid, null, true).catch(e => console.log('page', e.message)); } console.log('pages made again', n); return n; }
+const faceBy = async id => { const f = await fresh(/^[a-z0-9]{6,14}$/.test(id) && await readJSON('face/' + id)); if (!f || f.off) throw oops(404, 'That profile is not here any more.'); return f; };
+const minis = async uids => Object.fromEntries((await Promise.all([...new Set(uids)].map(async u => { const f = await fresh(await readJSON('face/' + Crew.pid(u))) || await refresh(u); return f && !f.off && [f.id, Prof.mini(f)]; }))).filter(Boolean));
 const shown = async (p, s) => ({ post: Crew.view(p, s.uid, await contacts(p, s.uid)), faces: p.by.uid === s.uid ? await minis([...p.reqs.filter(q => q.st === 'new'), ...(p.invs || [])].map(q => q.uid)) : {}, proj: await readJSON('postproj/' + p.id).then(v => v && { a: v.a, url: v.url }) });
 // The picture of a post is kept close to its readers, so opening the list wakes no server. It is dropped there the moment the post goes.
 const dropPic = id => purgeCache({ tags: ['post-' + id] }).catch(() => {});
