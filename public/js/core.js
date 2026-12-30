@@ -37,6 +37,21 @@ const FACE = {
   sleep: EYE((x, y) => `<path class="w" d="M${x - 24} ${y + 8}q24 18 48 0"/>`) + '<path d="M203 284q11.3 10 22.6 0"/>', sad: EYE((x, y) => `<rect x="${x - 18}" y="${y - 16}" width="36" height="42" rx="18"/>`) + '<path d="M201 293q13.3 -13 26.6 0"/>', off: ''
 };
 const bot = (m = 'open', cls = '') => `<span class="bot${m === 'busy' ? ' busy' : ''}${cls ? ' ' + cls : ''}" aria-hidden="true"><img src="/robot.webp" alt="" width="429" height="520" decoding="async"><svg viewBox="0 0 429 520"><g class="eye">${FACE[m] ?? FACE.open}</g></svg></span>`;
+// ---------- one Back closes what is open ----------
+// Something open on top of a page adds one step to the history, and takes it away again however it is closed. So Back closes it and leaves the
+// page as it was, the next Back goes to the page before, and phones that close a sheet by themselves don't need a second Back.
+const Back = (() => {
+  const top = []; let wait = 0, going = false; const held = () => !!(history.state && history.state.top);
+  const settle = () => { if (!wait && !going) wait = setTimeout(() => { wait = 0; if (going) return; if (top.length && !held()) { try { history.pushState({ top: 1 }, ''); } catch {} } else if (!top.length && held()) { going = true; history.back(); } }); };
+  const done = f => { const i = top.indexOf(f); if (i >= 0) top.splice(i, 1); settle(); };
+  addEventListener('popstate', () => { if (going) going = false; else if (!held() && top.length) top.pop()(); settle(); });
+  return { settle, done, open(f) { if (!top.includes(f)) top.push(f); settle(); }, clear() { while (top.length) top.pop()(); },
+    // A page opened from inside a sheet takes the place of the sheet's own step.
+    go(h) { if (h === location.hash) return; if (held()) location.replace(h); else location.hash = h; }, held };
+})();
+document.addEventListener('click', e => { const a = Back.held() && !e.defaultPrevented && !e.button && !(e.ctrlKey || e.metaKey || e.shiftKey) && e.target.closest('a[href^="#"]'); if (a) { e.preventDefault(); Back.go(a.getAttribute('href')); } });
+function openBox(d) { if (d.open) return; if (!d.shutIt) { d.shutIt = () => d.open && d.close(); d.addEventListener('close', () => d.open || Back.done(d.shutIt)); } d.showModal(); Back.open(d.shutIt); }
+
 let toastT = 0;
 function say(t, bad, mood) { const el = $('toast'); clearTimeout(toastT); el.hidden = !t; if (!t) return; el.innerHTML = bot(mood || (bad ? 'sad' : 'happy')); el.append(Object.assign(document.createElement('span'), { textContent: t })); toastT = setTimeout(() => { el.hidden = true; }, bad ? 7000 : 4200); }
 

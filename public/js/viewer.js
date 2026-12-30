@@ -132,10 +132,10 @@ const Solid = (() => {
     cv.addEventListener('keydown', e => { const k = { ArrowLeft: ['th', -.25], ArrowRight: ['th', .25], ArrowUp: ['ph', -.18], ArrowDown: ['ph', .18] }[e.key]; if (k) { to[k[0]] += k[1]; to.ph = Math.min(2.2, Math.max(.12, to.ph)); ask(); } else if (e.key === '+' || e.key === '=') zoom(.8); else if (e.key === '-') zoom(1.25); else return; e.preventDefault(); });
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); if (!dead && opt.onLost) opt.onLost(); });
     slide.addEventListener('input', () => { to.b = slide.value / 100; ask(); });
-    const esc = e => { if (e.key === 'Escape') full(false); }, full = on => { on = on ?? !el.classList.contains('full'); el.classList.toggle('full', on); const b = el.querySelector('[data-v=full]'); if (b) { b.innerHTML = I(on ? '<path d="M7 7l10 10M17 7L7 17"/>' : BTN[2][2]); b.title = on ? 'Close' : BTN[2][1]; b.setAttribute('aria-label', b.title); } document.documentElement.classList.toggle('v3lock', on); document[on ? 'addEventListener' : 'removeEventListener']('keydown', esc); size(); };
+    const esc = e => { if (e.key === 'Escape') full(false); }, full = on => { on = on ?? !el.classList.contains('full'); el.classList.toggle('full', on); const b = el.querySelector('[data-v=full]'); if (b) { b.innerHTML = I(on ? '<path d="M7 7l10 10M17 7L7 17"/>' : BTN[2][2]); b.title = on ? 'Close' : BTN[2][1]; b.setAttribute('aria-label', b.title); } document.documentElement.classList.toggle('v3lock', on); document[on ? 'addEventListener' : 'removeEventListener']('keydown', esc); if (opt.onFull) opt.onFull(on); size(); };
     el.querySelector('.v3b').addEventListener('click', e => { const b = e.target.closest('button'); if (b) ({ in: () => zoom(.78), out: () => zoom(1.28), full: () => full() })[b.dataset.v](); });
     return {
-      open(b) { to.b = b; slide.value = b * 100; ask(); },
+      small() { full(false); }, open(b) { to.b = b; slide.value = b * 100; ask(); },
       pick(i) { const m = all[i]; if (!m) return; if (m.info.print !== true && to.b < .3) { to.b = .9; slide.value = 90; } show(m); }, get parts() { return all.length; }, get busy() { return !!raf; },
       stop() { dead = true; cancelAnimationFrame(raf); full(false); ro.disconnect(); scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); if (scene.environment) scene.environment.dispose(); r.dispose(); r.forceContextLoss(); el.innerHTML = ''; }
     };

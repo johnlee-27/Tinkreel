@@ -45,11 +45,11 @@ const Safety = (() => {
   function draw() { const d = el(), it = S.ideas.get(on); if (!d || !d.open) return; if (!it || openId !== on) return d.close(); const t = document.createElement('div'); t.innerHTML = body(it); morph(d.firstElementChild, t); }
   function open(id) {
     let d = el(); if (!d) {
-      d = document.createElement('dialog'); d.id = 'safeBox'; d.innerHTML = '<div></div>'; d.setAttribute('aria-labelledby', 'safeT'); document.body.append(d); d.addEventListener('close', () => { clearInterval(timer); on = ''; }); addEventListener('hashchange', () => d.open && d.close());
+      d = document.createElement('dialog'); d.id = 'safeBox'; d.innerHTML = '<div></div>'; d.setAttribute('aria-labelledby', 'safeT'); document.body.append(d); d.addEventListener('close', () => { clearInterval(timer); on = ''; });
       d.addEventListener('click', e => { if (e.target === d) return d.close(); const b = e.target.closest('[data-safe]'); if (!b) return; const k = b.dataset.safe; if (k === 'shut') d.close(); if (k === 'see') { d.close(); Proof.acts.seeFaults(); } if (k === 'mend') { Proof.acts.mend(); draw(); } if (k === 'look') makePack(on, [], 'look').then(draw); });
       d.addEventListener('change', e => { const k = e.target.dataset.hand, it = S.ideas.get(on); if (!k || !it) return; const s = Check.wsig(S.pack.wiring), l = it.hand && it.hand.s === s ? arr(it.hand.d) : []; saveIdea(on, { hand: { s, d: e.target.checked ? [...l, k] : l.filter(x => x !== k) } }); });
     }
-    on = id; seen = calm ? 99 : 0; d.showModal(); draw(); d.scrollTop = 0; clearInterval(timer); if (!calm) timer = setInterval(() => { seen++; draw(); if (seen > 8) clearInterval(timer); }, 90);
+    on = id; seen = calm ? 99 : 0; openBox(d); draw(); d.scrollTop = 0; clearInterval(timer); if (!calm) timer = setInterval(() => { seen++; draw(); if (seen > 8) clearInterval(timer); }, 90);
   }
   return { open, draw, groups, hands, get on() { return on; } };
 })();
