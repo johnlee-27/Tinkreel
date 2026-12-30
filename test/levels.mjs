@@ -1,0 +1,22 @@
+// The starting level of each skill, from the subjects someone has finished.
+import { readFile } from 'node:fs/promises';
+import '../public/js/levels.js';
+const L = globalThis.Levels, OCT26 = Date.UTC(2026, 9, 1), at = (b, s, now = OCT26) => L.learnt(b, s, L.joined(s, now)), v = (b, s, k, now) => at(b, s, now)[k].v, from = (b, s, k, now) => at(b, s, now)[k].from;
+let n = 0, bad = 0; const ok = (name, good, more = '') => { n++; if (!good) { bad++; console.log('FAIL', name, more); } }, B = ['extc', 'excs', 'cmpn', 'inft', 'biom'];
+// ---------- the rule ----------
+ok('a running semester is only seen', v('extc', 1, 'bread') === 1 && from('extc', 1, 'bread') === 'From Basic Electrical & Electronics, this semester');
+ok('a finished lab is done with a guide', v('extc', 2, 'bread') === 2 && from('extc', 2, 'bread') === 'From Basic Electrical & Electronics, semester 1'); ok('a later subject adds one', v('extc', 3, 'bread') === 3 && v('extc', 4, 'analog') === 3);
+ok('programming alone is only seen', v('extc', 4, 'code') === 1 && v('excs', 5, 'code') === 1); ok('microcontrollers, once finished', v('extc', 5, 'code') === 2 && from('extc', 5, 'code') === 'From Microcontrollers, semester 4');
+ok('EXCS before its subject', v('excs', 4, 'code') < 2 && v('excs', 5, 'sensors') === 1 && v('excs', 6, 'code') === 2); ok('biomedical sensors', v('biom', 4, 'sensors') === 2 && v('biom', 6, 'sensors') === 3);
+for (const b of B) for (let s = 1; s <= 8; s++) for (const k of L.KEYS) { const x = at(b, s)[k]; if (x.v > 3 || x.v < 0 || !Number.isInteger(x.v) || (s > 1 && x.v < v(b, s - 1, k, Date.UTC(2026 - (s % 2), 9, 1)) && s % 2 === 0) || (x.v > 0 && x.from === 'No subject on it yet')) ok(`${b} ${s} ${k}`, false, JSON.stringify(x)); }
+ok('never past "can do alone" from subjects', B.every(b => L.KEYS.every(k => v(b, 8, k) <= 3))); ok('every subject is known', [...Object.values(L.LIST).flat(), ...L.WAS.map(w => w[3])].join(', ').split(', ').filter(Boolean).every(t => L.TEACH[t.replace('+', '')])); ok('eight semesters each', B.every(b => L.LIST[b].length === 8));
+// ---------- batches ----------
+ok('INFT, 2026 batch', v('inft', 2, 'code') === 2); ok('INFT, 2025 batch', v('inft', 3, 'code') === 1 && from('inft', 4, 'code', Date.UTC(2027, 1, 1)) === 'From Microprocessor, semester 3'); ok('INFT, 2026 batch a year on', from('inft', 4, 'code', Date.UTC(2028, 1, 1)) === 'From Microcontrollers, semester 3' && v('inft', 4, 'code', Date.UTC(2028, 1, 1)) === 3);
+ok('INFT, 2024 batch had machine learning earlier', v('inft', 6, 'vision', Date.UTC(2027, 1, 1)) === 2 && v('inft', 6, 'vision', Date.UTC(2028, 1, 1)) === 1); ok('CMPN, both batches', v('cmpn', 2, 'code') === 2 && v('cmpn', 3, 'code') === 1); ok('BIOM, 2024 batch', v('biom', 5, 'control') === 1 && v('biom', 5, 'control', Date.UTC(2027, 9, 1)) === 2);
+ok('the year turns in June', from('inft', 1, 'bread', Date.UTC(2026, 4, 30)).includes('Logic Circuits') && !from('inft', 1, 'bread', Date.UTC(2026, 4, 30)).includes('Digital') && from('inft', 1, 'bread', Date.UTC(2026, 5, 2)).includes('Digital'));
+// ---------- the rest ----------
+ok('what a semester teaches', L.teaches('extc', 4, 2026)[1] === 'Microcontrollers' && L.teaches('inft', 3, 2025).join() === 'Microprocessor' && L.teaches('extc', 8, 2026).length === 0 && L.teaches('other', 3, 2026).length === 0 && !L.teaches('extc', 1, 2026).includes('Mechanics'));
+ok('no list for other branches', L.KEYS.every(k => /^(A careful guess|No subject on it yet)$/.test(from('other', 6, k))) && v('other', 6, 'code') === 1); ok('motors and displays are guesses', B.every(b => from(b, 8, 'motors') === 'A careful guess' && from(b, 8, 'display') === 'A careful guess'));
+const me = L.skills({ branch: 'extc', semester: 2, skills: { bread: 0, vision: 4 } }, [{ title: 'Line follower', skills: { motors: 3, analog: 1, bread: 5 } }]); ok('what you set wins', me.bread.v === 0 && me.bread.by === 'you' && me.vision.v === 4); ok('a build wins when it is higher', me.motors.v === 3 && me.motors.from === 'From Line follower' && me.analog.v === 2 && me.analog.by === 'sem');
+ok('odd values are safe', ['', null, 'x', 0, 99, -3, {}].every(s => Object.keys(L.skills({ branch: 'nope', semester: s })).length === 12)); ok('the licence stays with the list', /Copyright \(c\) 2026 Rachit Shrirame[\s\S]*THE SOFTWARE IS PROVIDED/.test(await readFile(new URL('../docs/vit-subjects.md', import.meta.url), 'utf8')));
+console.log(`${n - bad} of ${n} level checks passed`); process.exit(bad ? 1 : 0);

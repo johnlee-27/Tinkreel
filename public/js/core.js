@@ -1,6 +1,6 @@
 // Tinkreel: what the app knows. The person's level, how hard a project is, and where that puts it.
 const $ = id => document.getElementById(id);
-const { SK, KEYS, LEVELS, BASE, BRANCH, ROLES, USES } = Levels;
+const { SK, KEYS, LEVELS, BRANCH, ROLES, USES } = Levels;
 const SAY = { bread: 'breadboard wiring', analog: 'analog circuits', code: 'coding', sensors: 'sensors', power: 'power and batteries', motors: 'motors', wireless: 'Wi-Fi and Bluetooth', display: 'displays', solder: 'soldering', mech: 'mechanical work', control: 'control systems', vision: 'machine vision' };
 const TOOLS = ['Soldering iron', 'Multimeter', '3D printer access', 'Wire stripper', 'Hot glue gun', 'Drill', 'Oscilloscope', 'Bench power supply'];
 const COMMON = [['arduino-uno', 'Arduino Uno'], ['esp32-devkit', 'ESP32 board'], ['breadboard', 'Breadboard'], ['jumper-wires', 'Jumper wires'], ['usb-cable', 'USB cable'], ['resistor-kit', 'Resistor kit'], ['led', 'LEDs'], ['ldr', 'LDR'], ['n-mosfet', 'N-channel MOSFET'], ['tcs34725', 'TCS34725 colour sensor'], ['rgb-led', 'RGB LED'], ['lcd-16x2', '16x2 LCD'], ['ultrasonic-hc-sr04', 'HC-SR04 ultrasonic'], ['servo-sg90', 'SG90 servo'], ['dht11', 'DHT11 or DHT22'], ['l298n', 'L298N motor driver']];
@@ -58,11 +58,13 @@ const near = (g, p) => g && num(g.price) > 0 && (!num(p.inr) || (g.price <= Math
 const priceOf = (it, p) => { const g = found(it, p); return near(g, p) ? num(g.price) : num(p.inr); };
 const lineCost = (it, p) => priceOf(it, p) * Math.max(1, num(p.qty, 1));
 
+// Up to three subjects of a coming semester, for this person's branch and batch.
+const study = n => Levels.teaches(Levels.branch(S.me.branch), n, Levels.joined(semOf(), Date.now())).slice(0, 3);
 const semOf = () => Math.min(8, Math.max(1, num(S.me.semester, 1)));
 const termOver = () => { const e = day(S.me.termEnd); return !!e && today() > e; };
 // On the same 1 to 10 scale as projects: a typical student moves up a little over one step a semester, and finished builds add to it.
 const bonus = () => { const b = [...S.built.values()], top = Math.max(0, ...b.map(p => num(p.level, 2))); return Math.min(2, b.length * .15 + Math.max(0, top - semOf() - 1) * .5); };
-const myLevel = (sem = semOf()) => Math.max(.8, sem * 1.1 + .8 + bonus() + num(BRANCH[Levels.branch(S.me.branch)][3]));
+const myLevel = (sem = semOf()) => Math.max(.8, sem * 1.1 + .8 + bonus() + num(BRANCH[Levels.branch(S.me.branch)][2]));
 
 // Boards and techniques already used, read from finished builds plus whatever was ticked off as learnt.
 const TECH = { Arduino: /arduino|\buno\b|\bnano\b/i, ESP32: /esp32(?!-?cam)/i, 'ESP32-CAM': /esp32-?cam/i, 'Wi-Fi': /wi-?fi|\biot\b|web server/i, Bluetooth: /bluetooth|\bble\b|hc-?05/i, 'motor driver': /l298|l293|motor driver|tb6612/i, servo: /servo|sg90/i, 'LiPo battery': /li-?po|18650/i, soldering: /solder|zero pcb|perfboard/i, '3D printing': /3d.?print/i, 'OLED display': /oled/i, IMU: /mpu.?6050|\bimu\b|gyro/i, 'PID control': /\bpid\b/i, 'brushless motors': /brushless|\besc\b/i, GPS: /\bgps\b/i, 'RF remote': /nrf24|flysky|\brf\b/i, 'computer vision': /opencv|computer vision/i };

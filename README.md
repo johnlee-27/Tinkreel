@@ -14,7 +14,7 @@ You save a reel of a cool build and never make it, because you don't know if you
 
 ## Know if you can build it
 
-Tinkreel compares each project with your semester, the skills you have, your free hours and your budget. Then it sorts it into Build now, Within reach, Slightly ambitious or Ambitious. The parts come with Lamington Road prices.
+Tinkreel compares each project with your semester, the skills you have, your free hours and your budget. Your starting skills come from [the subjects VIT teaches in your branch](docs/vit-subjects.md), and every project you finish adds to them. Then it sorts it into Build now, Within reach, Slightly ambitious or Ambitious. The parts come with Lamington Road prices.
 
 <p>
 <picture>
@@ -137,5 +137,7 @@ The boards pass KiCad's own checks, but nobody has ordered one yet. Build the ci
 ## Credits
 
 Made by [Swarit Khanang](https://github.com/johnlee-27).
+
+The list of VIT subjects started from [PEAK](https://github.com/NotRachittt/PEAK-Personal-Education-Academic-Keeper) by Rachit Shrirame (MIT, see [docs/vit-subjects.md](docs/vit-subjects.md)).
 
 3D by [three.js](https://threejs.org) (MIT). Solid parts by [Manifold](https://github.com/elalish/manifold) (Apache 2.0). Fonts are Gabarito, Figtree and IBM Plex Mono (SIL Open Font License, see `public/fonts/`). Video stills by FFmpeg 7.1.1 (LGPL 2.1 or later), built from the [unchanged source](https://github.com/FFmpeg/FFmpeg/tree/n7.1.1) with only the parts this needs.
