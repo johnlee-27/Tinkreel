@@ -82,5 +82,11 @@ async def main():
     g = await person(390, 844)
     async def slow(r): x = await r.fetch(); await asyncio.sleep(1.2); await r.fulfill(response=x)
     await g.route('**/api/hello', slow); await login(g); await g.wait_for_timeout(2200); ok('a quick login is not undone', await g.evaluate("!!Net.me&&!$('app').hidden&&location.hash==='#dash'"))
+    for k, fill in (('login', {}), ('signup', {'#gName': 'Asha'})):
+      g = await person(390, 844); await g.route('**/api/hello', slow); await g.goto(B + '/#' + k); [await g.fill(i, x) for i, x in {'#gMail': 'someone@example.com', **fill, '#gPw': 'mango-tram-42'}.items()]
+      if k == 'signup': await g.check('#gAge')
+      await g.wait_for_timeout(2000); kept = lambda: g.evaluate("[$('gMail').value,$('gPw').value,($('gName')||{}).value||'',($('gAge')||{}).checked||false].join()"); want = 'someone@example.com,mango-tram-42,' + ('Asha,true' if k == 'signup' else ',false'); ok('nothing typed is lost while the page starts: ' + k, await kept() == want, await kept())
+      await g.evaluate("()=>{S.peek={id:'x',title:'T',by:'A',roles:[]};where='';render(true)}"); await g.wait_for_timeout(300); ok('nor when a shared post arrives: ' + k, await kept() == want, await kept())
+    g = await person(390, 844); await login(g); ok('the password is not left in the page', await g.evaluate("!document.querySelector('#gate input')")); await g.evaluate("acts.logout()"); await g.wait_for_timeout(1200); ok('and the next person starts empty', await g.evaluate("$('gMail').value+$('gPw').value") == '')
     await inside(t, errs); await alerts(t, errs); ok('no page errors', not errs, errs[:2]); print(f'{n[0] - len(bad)} of {n[0]} phone checks passed')
 asyncio.run(main()); sys.exit(1 if bad else 0)

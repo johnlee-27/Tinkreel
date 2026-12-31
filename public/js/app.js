@@ -30,16 +30,19 @@ function morph(a, b) {
   live().slice(i).forEach(n => n.remove());
   const f = document.activeElement === a; if (a.tagName === 'INPUT') { if (/checkbox|radio/.test(a.type)) a.checked = b.hasAttribute('checked'); else if (!f && a.type !== 'file' && a.hasAttribute('value')) a.value = b.getAttribute('value'); } else if (a.tagName === 'SELECT' && !f) { const o = [...a.options].findIndex(x => x.hasAttribute('selected')); a.selectedIndex = Math.max(0, o); } else if (a.tagName === 'TEXTAREA' && !f && a.id !== 'ask' && a.id !== 'cap2') a.value = b.textContent;
 }
-let where = '', asked = 0, askForce = false;
+let where = '', gateAt = '', asked = 0, askForce = false;
 // Several changes in one moment are drawn once.
 function render(force) { askForce ||= !!force; if (!asked) asked = requestAnimationFrame(() => { asked = 0; const f = askForce; askForce = false; draw(f); }); }
 function draw(force) {
   let [r, id] = route(); const me = Net.me; if (!booted) return;
   if (me && (r === 'gate' && !S.recovery && !S.start)) { history.replaceState(null, '', '#dash'); r = 'dash'; } if (!me && r !== 'home' && r !== 'gate') { S.next = location.hash; const up = S.code || (r === 'post' && S.hello && S.hello.join === 'open'); if (r === 'post') taste(id); history.replaceState(null, '', up ? '#signup' : '#login'); r = 'gate'; id = up ? 'signup' : 'login'; } if (S.recovery || S.start) r = 'gate';
+  if (r !== 'gate' && gateAt) { gateAt = ''; $('gate').innerHTML = ''; } // once someone is in, what they typed is gone from the page
   document.documentElement.classList.remove('front'); $('home').hidden = r !== 'home'; $('login').hidden = r !== 'gate'; $('app').hidden = r === 'home' || r === 'gate';
   if (r === 'home') { closeIdea(); if (!S.demo) { S.demo = 1; demo('verdict'); $('demoChip').innerHTML = chipFig({ now: 2, sel: 2, count: { 2: 2, 4: 3, 6: 1 }, still: true }); $('demoPost').innerHTML = demoPost(); } $('navIn').textContent = me ? 'Open my bench' : 'Log in'; document.querySelectorAll('[data-in]').forEach(a => a.textContent = me ? 'Open my bench' : 'Get started'); where = 'home'; return Film.start(); }
   Film.stop();
-  if (r === 'gate') { closeIdea(); S.gate = id; const k = ['gate', id, !!S.recovery, !!S.start, S.hello && S.hello.join === 'closed', S.peek && S.peek.id].join(); if (where !== k) { const mail = $('gMail') ? $('gMail').value : ''; where = k; $('gate').innerHTML = gateView(); if (mail && $('gMail')) $('gMail').value = mail; const f = $('gate').querySelector('input'); if (f && matchMedia('(hover:hover)').matches) f.focus(); } return; }
+  if (r === 'gate') { closeIdea(); S.gate = id; const k = ['gate', id, !!S.recovery, !!S.start, !!(S.hello && S.hello.join === 'closed'), S.peek ? S.peek.id : ''].join(); if (where !== k) { // the form may be drawn again while someone is typing in it, and nothing they typed may be lost
+    const G = $('gate'), now = [id, !!S.recovery, !!S.start].join(), same = gateAt === now, had = same || $('gMail') ? [...G.querySelectorAll('input[id],select[id]')].filter(x => same || x.id === 'gMail') : [], at = same && G.contains(document.activeElement) ? document.activeElement.id : ''; where = k; gateAt = now; G.innerHTML = gateView();
+    for (const x of had) { const y = $(x.id); if (y && y.type === x.type) x.type === 'checkbox' ? y.checked = x.checked : y.value = x.value; } const f = at ? $(at) : G.querySelector('input'); if (f && (at || matchMedia('(hover:hover)').matches)) f.focus(); } return; }
   if (!force && typing()) { dirty = true; return; } dirty = false; document.body.dataset.page = r; frame(r);
   const early = r === 'idea' && !S.kit; if (me && !S.kit) early ? kit() : setTimeout(kit, 400);
   if (r === 'idea') openIdea(id); else closeIdea(); if (r === 'built') pastKit(); if (r === 'settings') { loadConf(); loadShare(); loadCopy(); if (typeof Alerts === 'undefined') part('alerts').then(() => render(true), () => {}); }
