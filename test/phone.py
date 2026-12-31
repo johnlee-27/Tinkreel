@@ -78,5 +78,9 @@ async def main():
       c = await t.ctx(w, h, **k); g = await c.new_page(); g.set_default_timeout(9000); g.on('pageerror', lambda e: errs.append((g.url[-40:] + ' ' + str(e) + ' ' + str(e.stack))[:700])); return g
     for name, w, h, phone in (('phone', 390, 844, True), ('laptop', 1366, 860, False)):
       g = await person(w, h, color_scheme='dark' if phone else 'light'); await login(g); await back(g, name, phone)
+    # logging in before the page has heard whether anyone is logged in already
+    g = await person(390, 844)
+    async def slow(r): x = await r.fetch(); await asyncio.sleep(1.2); await r.fulfill(response=x)
+    await g.route('**/api/hello', slow); await login(g); await g.wait_for_timeout(2200); ok('a quick login is not undone', await g.evaluate("!!Net.me&&!$('app').hidden&&location.hash==='#dash'"))
     await inside(t, errs); await alerts(t, errs); ok('no page errors', not errs, errs[:2]); print(f'{n[0] - len(bad)} of {n[0]} phone checks passed')
 asyncio.run(main()); sys.exit(1 if bad else 0)

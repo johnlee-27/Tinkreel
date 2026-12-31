@@ -95,6 +95,12 @@ function firsts(a) {
 // Older saves have no difficulty number, so work one out from the skills they need.
 const levelOf = a => num(a.level) || Math.max(1, Math.min(9.5, Math.round(KEYS.reduce((s, k) => s + num(a.needs && a.needs[k]), 0) / 2.9 * 2) / 2));
 
+// What a finished project says about you: its skills, less so when it was shared work, and the boards and techniques in it.
+function earned(a, own = 1) {
+  const skills = {}, words = JSON.stringify([a.title, arr(a.parts).filter(p => !p.optional).map(p => p.key + ' ' + p.name)]); KEYS.forEach(q => { const n = num(a.needs && a.needs[q]); if (n) skills[q] = Math.max(1, n - (own - 1)); });
+  return { skills, level: Math.max(1, levelOf(a) - (own - 1)), tech: [...new Set([...arr(a.first_steps).map(s => s.tech).filter(Boolean), ...Object.entries(TECH).filter(([, re]) => re.test(words)).map(x => x[0])])] };
+}
+
 const TIERS = [{ k: 'now', name: 'Build now', line: 'You have the skills, the time and the money.' }, { k: 'soon', name: 'Within reach', line: 'Learn one or two things first, then build it.' }, { k: 'push', name: 'Slightly ambitious', line: 'Give it a semester and a few smaller builds.' }, { k: 'far', name: 'Ambitious', line: 'The big ones, for later semesters.' }];
 const REACH = 2.6, PUSH = 4; // how far above your level still counts as within reach, and as slightly ambitious
 

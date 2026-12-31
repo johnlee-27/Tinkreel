@@ -10,7 +10,7 @@ import { MONTH_USD, ask, conf, hasShare, leftFor, testKey, usage } from '../lib/
 import { chat, KEYS, rate } from '../lib/prompts.mjs';
 import { keyOf, place } from '../lib/read.mjs';
 import { forget, tidy } from '../lib/jobs.mjs';
-import { bring, goTo, listOf } from '../lib/versions.mjs';
+import { bring, built, goTo, listOf } from '../lib/versions.mjs';
 import { prices } from '../lib/shop.mjs';
 import { put } from '../lib/thumb.mjs';
 import { leaveAll, refresh, social } from '../lib/social.mjs';
@@ -118,6 +118,19 @@ const routes = {
     const st = await state(s), id = str(b.id, 48), it = st.docs['ideas/' + id]; if (!it || !it.d.a) throw oops(404, 'That project is not here any more.'); if (it.d.work && it.d.work.at > Date.now() - 9e5) throw oops(409, 'The app is still working on this project. Try again when it is done.');
     await count(s, 'file'); const r = b.use ? await goTo(s.uid, id, it.d, +b.use) : await bring(s.uid, id, it.d, b.inc, tidy); if (!r) throw b.use ? oops(404, 'That version is not here any more.') : oops(400, 'There is no project in that answer.');
     return json({ ...since(await change('state/' + s.uid, v => apply(v, [{ path: 'ideas/' + id, op: 'update', data: r.patch }], true), EMPTY), +b.rev || 0), vers: await listOf(s.uid, id) });
+  },
+  // A project that is already finished, from the file the person's own AI wrote. It is all cleaned again here, whatever the browser did.
+  async 'POST past'({ s, b }) {
+    const st = await state(s), T = globalThis.Tinker, C = globalThis.Check, e = b.entry && typeof b.entry === 'object' ? b.entry : {}, into = str(b.into, 48), old = into ? st.docs['projects/' + into] : null; if (into && !old) throw oops(404, 'That project is not here any more.'); if (old && st.docs['ideas/' + old.d.idea]) throw oops(409, 'That project already has its details.');
+    const inc = T.clean(b.inc), g = inc.project || {}, w = inc.past || {}, title = str(e.title, 80).trim() || g.title; if (!title || !(inc.past || T.PARTS.some(k => inc[k]))) throw oops(400, 'There is no project in that file.'); await count(s, 'file'); if (inc.code) inc.code = T.hide(inc.code).code;
+    const cap = (v, n) => Math.max(0, Math.min(n, Math.round(+v) || 0)), notes = str(e.notes, 1500).trim(), hours = cap(e.hours, 2000), when = T.clean({ past: { when: e.when } }).past?.when || '', level = Math.max(1, Math.min(10, +e.level || g.level || 2)), skills = {}, now = Date.now(), id = 'i' + randomUUID().slice(0, 12), pid = into || 'p' + randomUUID().slice(0, 12); for (const k of KEYS) { const n = cap(e.skills && e.skills[k], 5); if (n) skills[k] = n; }
+    const a = tidy({ needs: skills, level, ...g, title, one_line: g.one_line || notes.split(/(?<=[.!?])\s/)[0], what: g.what || notes, hours: g.hours || hours || 8, parts: arr(g.parts).map(p => ({ ...p, from: 'you' })) }); if (arr(w.unsure).length) a.check = w.unsure;
+    let next; try {
+      const p = await built(s.uid, id, a, inc), at = when ? Math.min(now, Date.parse(when + 'T12:00:00Z')) : now, pic = old && old.d.thumb && await files().getWithMetadata(`thumb/${s.uid}/${into}`, { type: 'arrayBuffer' }); if (pic) await files().set(`thumb/${s.uid}/${id}`, pic.data, { metadata: pic.metadata });
+      next = await change('state/' + s.uid, v => { const x = old && v.docs['projects/' + into]; if (old && (!x || v.docs['ideas/' + x.d.idea])) throw oops(409, 'That project was changed just now. Open Built and try again.'); return apply(v, [{ path: 'ideas/' + id, op: 'set', data: { url: '', typed: '', up: 0, added: now, state: 'ready', status: 'done', a, how: 'file', ver: 1, verName: 'As you built it', ...(Object.keys(p).length ? { packed: now } : {}), ...(pic ? { thumb: now, thumbBy: old.d.thumbBy || 'you' } : {}), past: { at: now, worked: w.worked || '', result: w.result || '', problems: w.problems || [] }, ...(w.worked === 'yes' && p.wiring ? { proof: { bench: { at, s: C.wsig(p.wiring) + C.sig(p.code || '') }, ...(p.code ? { code: { at, s: C.sig(p.code) } } : {}) } } : {}) } },
+        { path: 'projects/' + pid, op: old ? 'update' : 'set', data: { title, notes, semester: cap(e.semester, 8), when, hours, cost: cap(e.cost, 1e7), skills, level, tech: arr(e.tech).filter(t => typeof t === 'string').map(t => str(t, 30)).slice(0, 16), idea: id } }], true); }, EMPTY);
+    } catch (x) { await forget(s.uid, id).catch(() => {}); throw x; }
+    await refresh(s.uid, next); return json({ id, ...since(next, +b.rev || 0) });
   },
   // A 3D page made in another AI tool. It is shown walled off: no cookies, no access to this site, nothing sent anywhere.
   async 'POST page'({ s, b }) {

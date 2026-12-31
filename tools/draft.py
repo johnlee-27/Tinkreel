@@ -23,7 +23,7 @@ for k, v in d['docs'].items():
     v = {a: b for a, b in v.items() if a not in ('src', 'cover', 'work', 'fresh', 'by')}
     if k in ('ideas/imy1un0slaecfm', 'ideas/imy1urlnxr35mi', 'ideas/imy1uumkgeu0et', 'ideas/imy1vbrya7hadc', 'projects/nitelite', 'projects/rust-in-peace') and os.listdir(O + '/pics'): v['thumb'] = 1
     docs[k] = v
-shutil.copy(R + '/test/answer.txt', O + '/sample.txt') # a made-up answer from another AI, so the round trip can be tried inside the draft
+shutil.copy(R + '/test/past.txt', O + '/past.txt'); shutil.copy(R + '/test/answer.txt', O + '/sample.txt') # a made-up answer from another AI, so the round trip can be tried inside the draft
 def plain(f, n, top=''): # the rules the server uses, the very same file, as a plain script
     r = open(R + '/netlify/lib/' + f).read(); names = [x.strip() for m in re.findall(r'^export (?:(?:const|function|async function) (\w+)|const \{([^}]*)\})', r, re.M) for x in (m[0] or m[1]).split(',')]
     return f'window.{n} = (() => {{\n{top}' + re.sub(r'^export ', '', re.sub(r'^import .*\n', '', r, flags=re.M), flags=re.M) + '\nreturn { ' + ', '.join(names) + ' }; })();\n'

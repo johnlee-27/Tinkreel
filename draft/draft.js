@@ -97,6 +97,14 @@ window.DRAFT = (() => {
       for (const o of body.ops) { if (o.op === 'del') delete d.docs[o.path]; else { const v = o.op === 'set' ? o.data : { ...(d.docs[o.path] || {}), ...o.data }; for (const k in v) if (v[k] === null) delete v[k]; d.docs[o.path] = v; } }
       d.rev++; keep(d); return { rev: d.rev, docs: {}, gone: [] };
     }
+    // A finished project from a file. The server cleans it with more care, but what comes out looks the same.
+    if (p === 'past') {
+      const { entry: e, into } = body, old = into && d.docs['projects/' + into]; if (into && !old) no('That project is not here any more.', 404); if (old && d.docs['ideas/' + old.idea]) no('That project already has its details.', 409); const inc = Tinker.clean(body.inc), w = inc.past || {}, now = Date.now(), id = 'past' + now.toString(36), pid = into || 'p' + now.toString(36), g = inc.project || {}, k = ['ideas/' + id, 'projects/' + pid];
+      const a = { needs: e.skills, level: e.level, tools: [], ...g, title: e.title, one_line: g.one_line || e.notes, what: g.what || e.notes, hours: g.hours || e.hours || 8, parts: (g.parts || []).map(x => ({ ...x, from: 'you' })), ...(w.unsure && w.unsure.length ? { check: w.unsure } : {}) }, P = Object.fromEntries(['wiring', 'code', 'steps', 'model'].filter(x => inc[x]).map(x => [x, inc[x]])), t = { ticks: (P.steps || []).map((_, i) => i), wires: (P.wiring ? P.wiring.nets : []).map((_, i) => i) }, at = e.when ? Math.min(now, Date.parse(e.when)) : now;
+      put('pack-' + id, JSON.stringify(P)); put('ticks-' + id, JSON.stringify(t)); put('vers-' + id, JSON.stringify(Tinker.begin(a, P, t))); if (old) put('pic-' + id, DRAFT.pic(into));
+      d.docs[k[0]] = { url: '', typed: '', added: now, state: 'ready', status: 'done', a, how: 'file', ver: 1, verName: 'As you built it', ...(Object.keys(P).length ? { packed: now } : {}), ...(old ? { thumb: now } : {}), past: { at: now, worked: w.worked, result: w.result || '', problems: w.problems || [] }, ...(w.worked === 'yes' && P.wiring ? { proof: { bench: { at, s: Check.wsig(P.wiring) + Check.sig(P.code || '') }, ...(P.code ? { code: { at, s: Check.sig(P.code) } } : {}) } } : {}) };
+      d.docs[k[1]] = { ...(old || {}), ...e, idea: id }; d.rev++; keep(d); return { id, rev: d.rev, docs: Object.fromEntries(k.map(x => [x, d.docs[x]])), gone: [] };
+    }
     // The same steps the server takes: keep the version in use, put the new one on top.
     if (p === 'version') {
       const id = body ? body.id : new URLSearchParams(q).get('id'), k = 'ideas/' + id, it = d.docs[k]; let rec = JSON.parse(get('vers-' + id) || 'null'); if (!body) return { vers: Tinker.meta(rec) };

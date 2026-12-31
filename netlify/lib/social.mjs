@@ -49,7 +49,7 @@ export const social = ({ json, state, count }) => ({
     const pack = it ? await readJSON(`pack/${s.uid}/${id}`) : null, a = tidy(it ? it.a : { title: own.title, what: own.notes, needs: own.skills, level: own.level, hours: own.hours }), pid = 'p' + randomUUID().replace(/-/g, '').slice(0, 14), now = Date.now(), pic = await files().getWithMetadata(`thumb/${s.uid}/${id}`, { type: 'arrayBuffer' }) || (it && await files().getWithMetadata(`pic/${s.uid}/${id}`, { type: 'arrayBuffer' }));
     const p = Crew.make(pid, me(s, st), { title: a.title, line: a.one_line, area: a.area, level: a.level, plan: !!(pack && pack.wiring), pic: pic ? now : 0, steps: arr(pack && pack.steps).map(x => x.title) }, b, now);
     await count(s, 'post'); if (pic) await files().set('post/' + pid, pic.data, { metadata: { type: pic.metadata && pic.metadata.type } });
-    const { model, wiring, code, steps, review } = pack || {}; await writeJSON('postproj/' + pid, { a, url: it && /^https:\/\//.test(it.url || '') ? str(it.url, 400) : '', pack: { model, wiring, code, steps, review } });
+    const { model, wiring, code, steps, review } = pack || {}; await writeJSON('postproj/' + pid, { a, url: it && /^https:\/\//.test(it.url || '') ? str(it.url, 400) : '', pack: { model, wiring, code: code && globalThis.Tinker.hide(code).code, steps, review } }); // a Wi-Fi password left in the code is nobody else's business
     await writeJSON('post/' + pid, p); await Promise.all([list(p), note(s.uid, v => toggle(v.posts, pid, true)), refresh(s.uid, st)]); return json({ id: pid, ...await shown(p, s) });
   },
   async 'POST crew'({ s, b, later }) {

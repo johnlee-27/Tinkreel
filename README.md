@@ -78,7 +78,7 @@ Tinkreel turns the 3D model into pieces for your printer, and makes a case that 
 
 ## Take it anywhere
 
-It works on your phone, in light and dark, and opens without a connection. Every model, board and project comes with a prompt for any AI tool. Tinker exports the whole project, and reads the changed version back in.
+It works on your phone, in light and dark, and opens without a connection. Every model, board and project comes with a prompt for any AI tool. Tinker exports the whole project, and reads the changed version back in. A project you finished before Tinkreel comes in the same way: one prompt for the chat where you made it, and one file back.
 
 <p>
 <picture>
@@ -93,7 +93,7 @@ You need Node 22 or newer.
 
 ```bash
 npm install
-npm test            # circuits, accounts and teams, boards, print files and Tinker
+npm test            # circuits, accounts and teams, boards, print files, Tinker and past projects
 bash test/live.sh   # the whole site with sample projects, at localhost:8787
 ```
 

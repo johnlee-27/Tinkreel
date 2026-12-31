@@ -2,7 +2,7 @@
 // It leans on nothing else, because the server runs this same file to check what comes in.
 const Tinker = (() => {
   const arr = v => Array.isArray(v) ? v : [], obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, num = (v, d = 0) => Number.isFinite(+v) && v !== '' && v !== null && typeof v !== 'boolean' ? +v : d, str = (v, n) => (v === null || v === undefined || typeof v === 'object' ? '' : String(v)).trim().slice(0, n), lines = (v, n, l) => (typeof v === 'string' ? [v] : arr(v)).map(x => str(x, l)).filter(Boolean).slice(0, n), slug = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
-  const PARTS = ['project', 'wiring', 'code', 'steps', 'model'], NAME = { project: 'project details', wiring: 'wiring', code: 'code', steps: 'steps', model: '3D model' }, KEYS = ['bread', 'analog', 'code', 'sensors', 'power', 'motors', 'wireless', 'display', 'solder', 'mech', 'control', 'vision'];
+  const PARTS = ['project', 'wiring', 'code', 'steps', 'model'], NAME = { project: 'project details', wiring: 'wiring', code: 'code', steps: 'steps', model: '3D model', past: 'part about how it went' }, KEYS = ['bread', 'analog', 'code', 'sensors', 'power', 'motors', 'wireless', 'display', 'solder', 'mech', 'control', 'vision'];
 
   // ---------- making whatever comes back safe to keep ----------
   const tidy = {
@@ -25,15 +25,23 @@ const Tinker = (() => {
       if (board && !use.length) use = nets.filter(n => n.kind === 'signal').flatMap(n => n.pins.filter(p => p.startsWith(board.ref + '.')).map(p => ({ pin: p.slice(board.ref.length + 1), use: '' })));
       return { board, wifi: v.wifi === true, parts, nets, boardPins: use, notes: lines(v.notes, 12, 400) };
     },
-    code(v) { const c = String(typeof v === 'string' ? v : '').replace(/\r\n?/g, '\n').replace(/^\n+|\s+$/g, '').slice(0, 120000); return c.length > 20 ? c + '\n' : null; },
+    // Word turns straight quotes into curly ones, and no compiler takes those.
+    code(v) { let c = String(typeof v === 'string' ? v : '').replace(/\r\n?/g, '\n').trimEnd().replace(/^\n+/, '').slice(0, 120000); if (!/["']/.test(c)) c = c.replace(/[\u201c\u201d]/g, '"').replace(/[\u2018\u2019]/g, "'"); return c.length > 20 ? c + '\n' : null; },
     steps(v) { const s = arr(obj(v).steps || v).filter(x => obj(x).title).slice(0, 40).map(x => ({ title: str(x.title, 120), minutes: Math.max(1, Math.min(2000, Math.round(num(x.minutes, 20)))), do: lines(x.do, 14, 600), check: str(x.check, 500), fix: str(x.fix, 500), careful: str(x.careful, 500) })); return s.length ? s : null; },
     model(v) {
       const n = (q, k, d) => Array.from({ length: k }, (_, i) => Math.max(-3000, Math.min(3000, Math.round(num(arr(q)[i], d) * 100) / 100))), S = ['box', 'cylinder', 'cone', 'sphere', 'ring', 'pipe', 'cable'], F = ['matte', 'gloss', 'metal', 'rubber', 'glass', 'glow']; v = Array.isArray(v) ? { parts: v } : obj(v);
       const P = arr(v.parts).filter(p => S.includes(obj(p).shape)).slice(0, 80).map(p => ({ name: str(p.name, 60) || 'Part', shape: p.shape, size: n(p.size, { sphere: 1, cable: 1, cylinder: 2, cone: 2, ring: 2 }[p.shape] || 3, p.shape === 'cable' ? .7 : 5).map(x => Math.max(.2, Math.abs(x))), pos: n(p.pos, 3, 0), rot: n(p.rot, 3, 0), color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#cfdad7', ...(F.includes(p.finish) ? { finish: p.finish } : {}), print: p.print === true, see_through: p.see_through === true, explode: n(p.explode, 3, 0), ...(p.shape === 'cable' ? { points: arr(p.points).slice(0, 12).map(q => n(q, 3, 0)) } : {}) })).filter(p => p.shape !== 'cable' || p.points.length > 1);
       return P.length > 2 ? { about: str(v.about, 400), make: str(v.make, 600), parts: P } : null;
+    },
+    // How a finished project went. Only what the person or their chat knows.
+    past(v) {
+      v = obj(v); const amount = x => num(typeof x === 'string' ? (x.slice(0, 60).replace(/,/g, '').match(/\d+(\.\d+)?/) || [''])[0] : x), upTo = (x, n) => Math.max(0, Math.min(n, Math.round(amount(x)))), sem = upTo(v.semester, 99), said = (x, L) => { const t = x === true ? 'yes' : x === false ? 'no' : str(x, 60).toLowerCase(), f = L.find(([, re]) => re.test(t)); return f ? f[0] : ''; };
+      const d = str(v.when, 20), m = /^(20\d\d)-(\d\d?)(?:-(\d\d?))?/.exec(d), t = m ? new Date(+m[1], m[2] - 1, +(m[3] || 1)) : /20\d\d/.test(d) ? new Date(d) : null, two = n => String(n).padStart(2, '0'), when = t && !isNaN(t) && t.getFullYear() > 1999 && t <= Date.now() + 864e5 ? `${t.getFullYear()}-${two(t.getMonth() + 1)}-${two(t.getDate())}` : '';
+      const o = { semester: sem > 0 && sem < 9 ? sem : 0, when, hours: upTo(v.hours, 2000), cost: upTo(v.cost, 1e6), team: upTo(v.team, 20), share: said(v.share, [['small', /small|little|less/], ['shared', /shared|half|equal|team/], ['most', /most|all|alone|solo|whole/]]), mine: str(v.mine, 900), worked: said(v.worked, [['partly', /part|some|almost|mostly/], ['no', /^(no|never|fail)|\bnot\b|n.t\b/], ['yes', /^(yes|fully|true)|work/]]), result: str(v.result, 600), problems: lines(v.problems, 10, 300), unsure: lines(v.unsure, 10, 260) };
+      return Object.values(o).some(x => Array.isArray(x) ? x.length : x) ? o : null;
     }
   };
-  const clean = inc => { const o = {}; for (const k of ['note', ...PARTS]) if (inc && inc[k] !== undefined && inc[k] !== null) { const v = tidy[k](inc[k]); if (v) o[k] = v; } return o; };
+  const clean = inc => { const o = {}; for (const k of ['note', 'past', ...PARTS]) if (inc && inc[k] !== undefined && inc[k] !== null) { const v = tidy[k](inc[k]); if (v) o[k] = v; } return o; };
 
   // ---------- reading an AI's answer, however it is wrapped ----------
   function json(t) { // gives { v } or { cut } when it stops half way, or { bad }
@@ -45,7 +53,7 @@ const Tinker = (() => {
   const isCode = t => /void\s+(setup|loop)\s*\(|^\s*#include\s*[<"]|\bint\s+main\s*\(|^\s*(from\s+\w+\s+)?import\s+\w|^\s*def\s+\w+\(/m.test(t);
   function sort(v) { // which part of a project is this?
     if (Array.isArray(v)) return v.some(x => obj(x).shape) ? { model: { parts: v } } : v.some(x => obj(x).title && (x.do || x.minutes)) ? { steps: v } : v.some(x => obj(x).name && (x.inr !== undefined || x.qty)) ? { project: { parts: v } } : {};
-    v = obj(v); if (v.docs || v.packs) return {}; if (PARTS.some(k => k !== 'code' ? v[k] && typeof v[k] === 'object' : typeof v.code === 'string' && isCode(v.code)) && !v.nets) return Object.fromEntries(['note', ...PARTS].filter(k => v[k]).map(k => [k, v[k]]));
+    v = obj(v); if (v.docs || v.packs) return {}; if (PARTS.some(k => k !== 'code' ? v[k] && typeof v[k] === 'object' : typeof v.code === 'string' && isCode(v.code)) && !v.nets) return Object.fromEntries(['note', 'past', ...PARTS].filter(k => v[k]).map(k => [k, v[k]]));
     if (v.nets) return { wiring: v }; if (arr(v.steps).length) return { steps: v.steps }; if (arr(v.parts).some(p => obj(p).shape)) return { model: v }; if (arr(v.parts).length || v.one_line || v.what) return { project: v }; if (v.changed && v.name) return { note: v }; return {};
   }
   function read(raw) {
@@ -55,13 +63,29 @@ const Tinker = (() => {
       const r = json(b), v = r.v !== undefined && tidy[k](r.v); if (v) { got[k] = v; delete trouble[k]; } else if (!got[k]) trouble[k] = r.cut ? 'cut' : 'bad';
     };
     const M = [...t.matchAll(/^[\s>*_`#]*\[\[\s*tinkreel\s*:\s*([a-z0-9]+)\s*\]\][\s*_`:]*$/gim)];
-    if (M.length) { M.forEach((m, i) => { const k = m[1].toLowerCase(); if (k === 'note' || PARTS.includes(k)) one(k, t.slice(m.index + m[0].length, i + 1 < M.length ? M[i + 1].index : undefined)); }); if (!M.some(m => /^end$/i.test(m[1]))) { const last = M[M.length - 1][1].toLowerCase(); if (last === 'code') trouble.code = 'cut'; } }
+    if (M.length) { M.forEach((m, i) => { const k = m[1].toLowerCase(); if (k === 'note' || k === 'past' || PARTS.includes(k)) one(k, t.slice(m.index + m[0].length, i + 1 < M.length ? M[i + 1].index : undefined)); }); if (!M.some(m => /^end$/i.test(m[1]))) { const last = M[M.length - 1][1].toLowerCase(); if (last === 'code') trouble.code = 'cut'; } }
     else {
       const blocks = [...t.matchAll(/^\s*(?:```|~~~)[^\n]*\n([\s\S]*?)(?:^\s*(?:```|~~~)\s*$|$(?![\s\S]))/gm)].map(m => m[1]); for (const b of blocks.length ? blocks : [t]) {
         const r = /^\s*[[{]/.test(b) ? json(b) : {}; if (r.v !== undefined) { const s = sort(r.v); for (const k of Object.keys(s)) { const v = tidy[k](s[k]); if (v) got[k] = v; } } else if (r.cut) trouble.project = 'cut'; else if (isCode(b)) { const c = tidy.code(b); if (c) got.code = c; }
       }
     }
     return { got, trouble, some: PARTS.some(k => got[k]) };
+  }
+
+  // ---------- taking out what nobody else should see ----------
+  // Wi-Fi names, passwords, keys and phone numbers end up in code, and code gets shared. Each one becomes a word that says what belongs there.
+  const blank = t => t.length < 2 || /your|x{4}|\*{3}|<.*>|enter|change.?me|placeholder/i.test(t.slice(0, 90)), what = name => {
+    const w = name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase(), all = w.replace(/_/g, ''), W = w.split('_'), wifi = /wi_?fi|wlan|psk|(^|_)sta(_|$)/.test(w); if (/ssid/.test(all)) return 'YOUR_WIFI_NAME';
+    if (/passw(or)?d|passphrase|passcode/.test(all) || W.some(x => ['pass', 'pwd', 'psk', 'wifipass', 'pword'].includes(x))) return wifi ? 'YOUR_WIFI_PASSWORD' : 'YOUR_PASSWORD'; if (/apikey|accesskey|privatekey|writekey|readkey|token|secret|webhook/.test(all) || W.includes('auth') || W.includes('appid')) return 'YOUR_KEY'; return '';
+  };
+  function hide(code) {
+    let n = 0; const Q = `"(?:\\\\.|[^"\\\\\n])*"|'(?:\\\\.|[^'\\\\\n])*'`, put = (q, w) => { if (blank(q.slice(1, -1))) return q; n++; return q[0] + w + q[0]; };
+    let t = String(code || '').replace(new RegExp(`(#[ \\t]*define[ \\t]+(\\w+)[ \\t]+|\\b([A-Za-z_]\\w*)[ \\t]*(?:\\[[^\\]\\n]{0,40}\\][ \\t]*)?(?:PROGMEM[ \\t]*)?=[ \\t]*(?:(?:F|String)[ \\t]*\\([ \\t]*)?|["'](\\w+)["'][ \\t]*:[ \\t]*)(${Q})`, 'g'), (all, a, d, v, k, q) => { const w = what(d || v || k); return w ? a + put(q, w) : all; });
+    // The name and password written straight into the call that connects.
+    t = t.replace(/\b(WiFi\w*|wifi\w*|wlan|Blynk|sta_if|station)\s*\.\s*(begin|addAP|connect|softAP)\s*\(([^()\n]*)\)/g, (all, o, f, args) => { const S = args.match(new RegExp(Q, 'g')); if (!S) return all; const words = f === 'softAP' ? ['', 'YOUR_WIFI_PASSWORD'] : S.length > 2 ? ['YOUR_KEY', 'YOUR_WIFI_NAME', 'YOUR_WIFI_PASSWORD'] : /^\s*["']/.test(args) ? ['YOUR_WIFI_NAME', 'YOUR_WIFI_PASSWORD'] : S.length > 1 ? ['YOUR_WIFI_NAME', 'YOUR_WIFI_PASSWORD'] : ['YOUR_WIFI_PASSWORD']; let i = 0; return all.replace(args, () => args.replace(new RegExp(Q, 'g'), q => { const w = words[i++]; return w ? put(q, w) : q; })); });
+    const swap = (re, by) => { t = t.replace(re, (...m) => { n++; return typeof by === 'string' ? by : by(...m); }); };
+    swap(/\bAIza[\w-]{30,}|\bsk-[\w-]{20,}|\bgh[pousr]_\w{30,}|\b\d{8,10}:AA[\w-]{30,}/g, 'YOUR_KEY'); swap(/([?&](?:api_?key|key|token|auth|appid|secret)=)(?!YOUR)[\w-]{8,}/gi, (_, a) => a + 'YOUR_KEY'); swap(/(\+91[\s-]?)[6-9]\d{4}[\s-]?\d{5}\b/g, (_, a) => a + 'XXXXXXXXXX'); swap(/(["'])((?:91|0)?)[6-9]\d{9}\1/g, (_, q, a) => q + a + 'XXXXXXXXXX' + q);
+    return { code: t, n };
   }
 
   // ---------- putting a new version on top of the old one ----------
@@ -80,6 +104,9 @@ const Tinker = (() => {
   const bank = (rec, now) => { if (!rec || !arr(rec.list).length) return { cur: 1, list: [{ v: 1, at: Date.now(), by: 'app', name: 'Made by Tinkreel', changed: [], ...now }] }; return { ...rec, list: rec.list.map(x => x.v === rec.cur ? { ...x, ...now } : x) }; };
   const add = (rec, next, by, name, changed = []) => { const v = Math.max(...rec.list.map(x => x.v)) + 1, list = [...rec.list, { v, at: Date.now(), by, name: name || 'Changed by you', changed, ...next }]; while (list.length > 12) list.splice(list.findIndex(x => x.v !== 1 && x.v !== rec.cur), 1); return { cur: v, list }; };
   const meta = rec => rec ? { cur: rec.cur, list: rec.list.map(({ v, at, by, name, changed }) => ({ v, at, by, name, changed })) } : { cur: 1, list: [] };
+
+  // The first version of a project that came in finished is the one that was really built.
+  const begin = (a, p, t) => ({ cur: 1, list: [{ v: 1, at: Date.now(), by: 'you', name: 'As you built it', changed: [], a, p, t }] });
 
   // ---------- what is different ----------
   function codeDiff(x, y) {
@@ -160,6 +187,40 @@ ${JOBS[job][3](want.trim())}
   }
   const reminder = title => `EXPORT\n\nSend me the version of "${title}" we ended up with, in the form that Tinkreel can read.\n\n${BACK.replace('When I write the word EXPORT, answer', 'Answer')}\n\nWhat each part looks like:\n${FORMS}\n`;
   const again = (title, trouble) => `The version of "${title}" you sent is not complete. Send ${Object.entries(trouble).map(([k, w]) => `the ${NAME[k]} (${w === 'cut' ? 'it stops half way' : w === 'short' ? 'part of it was left out' : 'it is not valid JSON'})`).join(' and ')} again, in full, in one code block. Begin each with its marker alone on a line, such as [[tinkreel:${Object.keys(trouble)[0]}]], and finish with [[tinkreel:end]].`;
-  return { file, reminder, again, read, clean, live, apply, diff, shopFor, bank, add, meta, JOBS, NAME, PARTS };
+  // ---------- a project that is already finished ----------
+  // The words a person pastes into the chat where they made it. It asks for the same kind of file, plus how it went.
+  const PAST = `I finished an electronics project and I want to keep it on Tinkreel, a website for hardware projects. Write one file that holds the whole project, so the website can read it.
+
+## Where to look
+- Use everything we made and said in this chat: the code, the parts, the wiring, my photos and files.
+- If the project is not in this chat, ask me for my code, photos, report or notes first. If there is more than one project here, ask me which one.
+
+## Rules
+- Describe it the way I really built it, with the final code. Don't improve it, and don't add parts I didn't use.
+- Don't make anything up. Leave out what you don't know. Anything you worked out yourself, such as a wire you read from the code, goes under "unsure".
+- "level", "needs" and shop prices are your own fair estimate. Be strict, and don't flatter me.
+- Take out Wi-Fi names, passwords, keys, tokens and phone numbers. Write YOUR_WIFI_NAME, YOUR_WIFI_PASSWORD or YOUR_KEY in their place.
+
+## Before you write it
+Ask me, in one short message, only for what you can't find here: which semester and month it was, how many hours and how much money it took, who did what, whether it worked in the end, and what went wrong. If I answer "skip", go on without it.
+
+## What to give me
+Then make one text file called tinkreel-project.txt. Not a PDF, and not a summary. If you can't make files, put exactly the same text in one single code block.
+
+Build it from these parts, in this order. Each one begins with its marker, alone on a line:
+[[tinkreel:start]], [[tinkreel:project]], [[tinkreel:past]], [[tinkreel:wiring]], [[tinkreel:code]], [[tinkreel:steps]], [[tinkreel:model]], [[tinkreel:end]]
+
+- project, past, wiring, steps and model are strict JSON: double quotes, no comments, no commas before a closing bracket.
+- project and past always have to be there. Leave out any other part, with its marker, if you don't know enough for it.
+- code is the final program, complete, exactly as it ran. Any language is fine. If there are several files, put them one after the other, each under a comment with its file name. Never write "..." or "rest unchanged".
+- steps say how I built it, in order, so that someone else could build it too.
+- model is a simple 3D model of how the finished thing looks, from my photos or from what I told you.
+- If the answer gets too long, stop at the end of a part, write CONTINUE outside the code block, and carry on with the next part when I say so.
+
+What each part looks like:
+${FORMS.replace(/"first_steps":\[[^\]]*\],/, '')}
+past: {"semester":1 to 8,"when":"2026-11","hours":what it took in total,"cost":rupees I spent in total,"team":how many of us,"share":"most|shared|small" for how much of the work was mine,"mine":"what I did myself, in two or three sentences","worked":"yes|partly|no","result":"what it did in the end","problems":["what went wrong, and how it was solved"],"unsure":["what you worked out yourself or are not certain of"]}
+`;
+  return { file, reminder, again, read, clean, hide, PAST, live, apply, diff, shopFor, bank, begin, add, meta, JOBS, NAME, PARTS };
 })();
 globalThis.Tinker = Tinker;
